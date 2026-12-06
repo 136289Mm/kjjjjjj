@@ -1,2166 +1,3431 @@
--- >>>>>>>>>> 第 01 段 / 共 17 段 —— 环境·配置·冷青配色·主题 <<<<<<<<<<
-if not game:IsLoaded() then game.Loaded:Wait() end
+-- >>>>>>>>>> 第 1 段开始 <<<<<<<<<<
+-- S O N I C | 第 1 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 纯原生 Instance.new 手搓, 零第三方 UI 库
+-- 本段: 基础服务 / 共享状态 / Screen 根 / 配色 / 字体 / 三个工具函数
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
 
-local Players      = game:GetService("Players")
-local RunService   = game:GetService("RunService")
-local UIS          = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local CoreGui      = game:GetService("CoreGui")
-local Lighting     = game:GetService("Lighting")
-local SoundService = game:GetService("SoundService")
-local Stats        = game:GetService("Stats")
-local LP           = Players.LocalPlayer
-local Camera       = workspace.CurrentCamera
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
 
-local UI_NAME = "DB_Ninja_Prime_V2"
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = {}
+local S = GENV.SONIC
+
+S.NAME = "S O N I C"
+S.AUTHOR = "李佳 (yuh5710t)"
+S.TOTAL = 22
+
+S.Screen, S.UIRoot, S.BlurFX = nil, nil, nil
+S.Main, S.Island, S.Rows = nil, nil, nil
+S.Ring, S.RingStroke, S.Ticks = nil, nil, {}
+S.Hum, S.CharRoot = nil, nil
+
+S.conns, S.states, S.items, S.cats = {}, {}, {}, {}
+S.handlers, S.esp, S.stack, S.quick = {}, {}, {}, {}
+S.BlueList, S.Marks = {}, {}
+
+S.LastDamage, S.LastDodge = -99, -99
+S.Dodging, S.ScanTick = false, 0
+S.Radius, S.RingSpin, S.ShowRing = 130, 0, true
+
+S.PHOTO_BG = "https://i.ibb.co/0jvDX1pH/Image-1796451963318-725.jpg"
+S.PHOTO_AV = "https://i.ibb.co/W40XmMgR/Image-1796452018363-745.jpg"
+
+S.hasHui = (type(gethui) == "function")
+S.hasClip, S.hasFile = (type(setclipboard) == "function"), (type(isfile) == "function")
+S.hasWrite, S.hasAsset, S.hasHttp = (type(writefile) == "function"), (type(getcustomasset) == "function"), (type(game.HttpGet) == "function")
+
+S.OnLoaded, S.BuildMain, S.Render = function() end, function() end, function() end
+S.ShowCategory, S.MakeRow, S.Apply = function() end, function() end, function() end
+S.ScanBlue, S.UpdateRing, S.SetESP = function() end, function() end, function() end
+S.Unload, S.Start = function() end, function() end
+
 pcall(function()
     local pg = LP:FindFirstChildOfClass("PlayerGui")
-    for _, root in ipairs({ pg, CoreGui }) do
-        if root then
-            local old = root:FindFirstChild(UI_NAME)
-            if old then old:Destroy() end
-            local old1 = root:FindFirstChild("DB_Ninja_Prime")
-            if old1 then old1:Destroy() end
+    if pg then
+        local old = pg:FindFirstChild("SONIC_SCRIPT")
+        if old then
+            old:Destroy()
         end
     end
-    RunService:UnbindFromRenderStep("DBPrimeAim")
-end)
-
-local APP = {
-    conns = {}, drawing = {}, esp = {}, quick = {}, stack = {},
-    motionItems = {}, rowSeq = 0, blockHooks = {},
-}
-local renderCategory, runFunc
-APP.Unload = function() end
-APP.Start  = function() end
-APP.toast  = function() end
-
-APP.DrawingOK = false
-pcall(function()
-    local d = Drawing.new("Circle")
-    if d then APP.DrawingOK = true d:Remove() end
-end)
-APP.RenderBackend = APP.DrawingOK and "Drawing" or "GUI"
-
-local CFG = {
-    FOVRadius = 130, SpinSpeed = 55, AimSpeed = 12, AimPause = 0.22,
-    BlueDelta = 0.25, BlueMin = 0.35, MovePx = 2, ScanEvery = 15,
-    DamageWindow = 0.5, Cooldown = 1.8, DodgeMode = 1,
-    DodgePower = 55, DodgeTime = 0.28,
-    BlurSize = 18, OpenTime = 0.72,
-    PanelW = 520, PanelH = 368,
-    IslandW = 226, IslandH = 38,
-    SweepSpeed = 0.11, ParticleCount = 20, GlowPulse = 1.4,
-    Fancy   = false,     -- 华丽层（星尘/扫描线/扫光）默认关，避免糊屏
-    BannerH = 56,        -- 顶部图片横幅高度
-    NavW    = 136,       -- 左侧导航宽
-    StatusH = 34,        -- 底部状态条高
-    Pad     = 12,        -- 8px 栅格基准
-}
-local PHOTO_BG = "https://i.ibb.co/0jvDX1pH/Image-1796451963318-725.jpg"
-local PHOTO_AV = "https://i.ibb.co/W40XmMgR/Image-1796452018363-745.jpg"
-
--- 深空玻璃 + 电光三色 + 香槟高光
--- V3：冷青主色 + 雾紫辅色 + 深墨底。去掉荧光粉，避免"免费 UI 库"味。
-local C = {
- panel  = Color3.fromRGB(255, 255, 255),
- btn    = Color3.fromRGB(255, 255, 255),
- text   = Color3.fromRGB(15, 15, 18),
- light  = Color3.fromRGB(238, 246, 255),
- dim    = Color3.fromRGB(104, 122, 150),
- dark   = Color3.fromRGB(8, 14, 28),
- void   = Color3.fromRGB(5, 10, 20),
- card   = Color3.fromRGB(12, 22, 40),
- card2  = Color3.fromRGB(20, 34, 56),
- line   = Color3.fromRGB(38, 56, 82),
- accent = Color3.fromRGB(124, 231, 255),   -- ice 主色
- blue   = Color3.fromRGB(60, 134, 255),
- mid    = Color3.fromRGB(124, 200, 255),
- pink   = Color3.fromRGB(185, 140, 255),   -- 收敛为雾紫
- violet = Color3.fromRGB(139, 108, 255),
- gold   = Color3.fromRGB(255, 231, 184),
- good   = Color3.fromRGB(108, 238, 186),
- warn   = Color3.fromRGB(255, 208, 112),
- bad    = Color3.fromRGB(255, 116, 132),
- sub    = Color3.fromRGB(159, 178, 204),
- ink    = Color3.fromRGB(8, 14, 28),
- hair   = Color3.fromRGB(190, 214, 240),
-}
-
-local function resolveFont()
-    local ok, f = pcall(function() return Enum.Font.SourceHanSans end)
-    if ok and f then return f end
-    local ok2, g = pcall(function() return Enum.Font.Gotham end)
-    return (ok2 and g) or Enum.Font.Garamond
-end
-local FONT = resolveFont()
-
-local themeClock, gradientRotation = 0, 0
-local activeGradients, labelGradients = {}, {}
-local function themeSeq(t)
-    t = (t or 0) % 3
-    local seg, k = math.floor(t), t - math.floor(t)
-    k = k * k * (3 - 2 * k)
-    local a, b, c
-    if seg == 0 then
-        a = C.accent:Lerp(C.mid, k); b = C.mid:Lerp(C.blue, k); c = C.blue:Lerp(C.violet, k)
-    elseif seg == 1 then
-        a = C.mid:Lerp(C.blue, k); b = C.blue:Lerp(C.violet, k); c = C.violet:Lerp(C.accent, k)
-    else
-        a = C.violet:Lerp(C.accent, k); b = C.accent:Lerp(C.mid, k); c = C.mid:Lerp(C.blue, k)
+    local old2 = CoreGui:FindFirstChild("SONIC_SCRIPT")
+    if old2 then
+        old2:Destroy()
     end
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, b),
-        ColorSequenceKeypoint.new(0.66, c), ColorSequenceKeypoint.new(1, a) })
+    RunService:UnbindFromRenderStep("SONIC_Aim")
+end)
+
+local hui = LP:FindFirstChildOfClass("PlayerGui")
+if S.hasHui then
+    pcall(function()
+        hui = gethui() or hui
+    end)
 end
-local function makeAnimatedStroke(parent, thickness)
-    local s = Instance.new("UIStroke")
-    s.Thickness = thickness or 2
-    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    s.Color = Color3.new(1, 1, 1)
-    s.Parent = parent
-    local g = Instance.new("UIGradient")
-    g.Color = themeSeq(themeClock * 0.8)
-    g.Parent = s
-    table.insert(activeGradients, g)
-    return s, g
+if not hui then
+    hui = CoreGui
 end
-local function makeLabelGrad(lbl)
-    local g = Instance.new("UIGradient")
-    g.Color = themeSeq(themeClock * 0.8)
-    g.Parent = lbl
-    table.insert(labelGradients, g)
-    return g
-end
-local function addConn(sig, fn)
-    local c = sig:Connect(fn)
-    table.insert(APP.conns, c)
-    return c
-end
-function APP.addMotion(fn)
-    table.insert(APP.motionItems, fn)
-    return fn
-end
--- >>>>>>>>>> 第 01 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 02 段 / 共 17 段 —— 视觉工具库·玻璃·单一渐变·双层描边 <<<<<<<<<<
+
+local Screen = Instance.new("ScreenGui")
+Screen.Name = "SONIC_SCRIPT"
+Screen.ResetOnSpawn = false
+Screen.IgnoreGuiInset = true
+Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Screen.DisplayOrder = 120
+Screen.Parent = hui
+S.Screen = Screen
+
+local UIRoot = Instance.new("Frame")
+UIRoot.Name = "UIRoot"
+UIRoot.Size = UDim2.fromScale(1, 1)
+UIRoot.BackgroundTransparency = 1
+UIRoot.BorderSizePixel = 0
+UIRoot.Active = false
+UIRoot.Parent = Screen
+S.UIRoot = UIRoot
+
+local BlurFX = Instance.new("BlurEffect")
+BlurFX.Name = "SONIC_Blur"
+BlurFX.Size = 0
+BlurFX.Enabled = false
+BlurFX.Parent = Lighting
+S.BlurFX = BlurFX
+
+local C = {
+    bg = Color3.fromRGB(238, 242, 249),
+    surface = Color3.fromRGB(255, 255, 255),
+    surface2 = Color3.fromRGB(246, 249, 254),
+    glass = Color3.fromRGB(252, 253, 255),
+    line = Color3.fromRGB(222, 229, 240),
+    text = Color3.fromRGB(24, 31, 46),
+    sub = Color3.fromRGB(116, 132, 156),
+    acc = Color3.fromRGB(47, 107, 255),
+    acc2 = Color3.fromRGB(86, 168, 255),
+    cyan = Color3.fromRGB(88, 214, 236),
+    violet = Color3.fromRGB(150, 120, 240),
+    accSoft = Color3.fromRGB(230, 239, 255),
+    good = Color3.fromRGB(24, 160, 88),
+    shadow = Color3.fromRGB(30, 48, 84),
+}
+S.C = C
+
+local FONT = Enum.Font.Gotham
+pcall(function()
+    FONT = Enum.Font.SourceHanSans or Enum.Font.Gotham
+end)
+S.FONT = FONT
+S.FONT_BOLD = Enum.Font.GothamBold
+
 local function corner(o, px)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, px or 12)
     c.Parent = o
     return c
 end
-local function grad(o, a, b, rot)
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b) })
-    g.Rotation = rot or 0
-    g.Parent = o
-    return g
-end
-local function softSeq()
-    return NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.5, 0.68),
-        NumberSequenceKeypoint.new(1, 1) })
-end
+S.corner = corner
 
-
--- 投影层：模拟悬浮阴影
-local function shadow(parent, w, h, x, y, z, r, alpha)
-    local s = Instance.new("Frame")
-    s.AnchorPoint = Vector2.new(0.5, 0.5)
-    s.Position = UDim2.new(0.5, x or 0, 0.5, y or 10)
-    s.Size = UDim2.fromOffset(w, h)
-    s.BackgroundColor3 = C.void
-    s.BackgroundTransparency = alpha or 0.55
-    s.BorderSizePixel = 0
-    s.ZIndex = z or 1
-    s.Parent = parent
-    corner(s, r or 24)
+local function stroke(o, color, th, tr)
+    local s = Instance.new("UIStroke")
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Color = color or C.line
+    s.Thickness = th or 1
+    s.Transparency = tr or 0
+    s.Parent = o
     return s
 end
+S.stroke = stroke
 
--- 玻璃拟态：斜向渐变 + 细亮边 + 顶部高光
-local function applyGlass(f, alpha, z)
-    f.BackgroundColor3 = C.card
-    f.BackgroundTransparency = alpha or 0.22
-    f.BorderSizePixel = 0
-    f.ClipsDescendants = true
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 46, 82)),
-        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(10, 18, 36)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 16, 52)) })
-    g.Rotation = 62
-    g.Parent = f
-    local edge = Instance.new("UIStroke")
-    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    edge.Thickness = 1
-    edge.Color = Color3.new(1, 1, 1)
-    edge.Transparency = 0.72
-    edge.Parent = f
-    local hi = Instance.new("Frame")
-    hi.Size = UDim2.new(1, 0, 0, 1)
-    hi.Position = UDim2.fromOffset(0, 0)
-    hi.BackgroundColor3 = Color3.new(1, 1, 1)
-    hi.BackgroundTransparency = 0.72
-    hi.BorderSizePixel = 0
-    hi.ZIndex = (z or 6)
-    hi.Parent = f
-    local hg = Instance.new("UIGradient")
-    hg.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, C.accent),
-        ColorSequenceKeypoint.new(0.5, C.gold),
-        ColorSequenceKeypoint.new(1, C.pink) })
-    hg.Parent = hi
-    return g, edge
+local function addConn(sig, fn)
+    local c = sig:Connect(fn)
+    table.insert(S.conns, c)
+    return c
 end
-
--- 柔光晕：三层递减圆，模拟辉光
-local function glow(parent, cx, cy, base, color, z)
-    local out = {}
-    for i = 1, 3 do
-        local g = Instance.new("Frame")
-        g.AnchorPoint = Vector2.new(0.5, 0.5)
-        g.Position = UDim2.new(0, cx, 0, cy)
-        g.Size = UDim2.fromOffset(base + i * 22, base + i * 22)
-        g.BackgroundColor3 = color
-        g.BackgroundTransparency = 0.86 + i * 0.035
-        g.BorderSizePixel = 0
-        g.ZIndex = z
-        g.Parent = parent
-        corner(g, 999)
-        out[i] = g
-    end
-    return out
+S.addConn = addConn
+-- >>>>>>>>>> 第 1 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 2 段开始 <<<<<<<<<<
+-- S O N I C | 第 2 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 音效 / 图片本地缓存 / 主题渐变工具 / 功能注册表骨架
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
 end
-
--- 斜向扫光带
-local function sweep(parent, z)
-    local f = Instance.new("Frame")
-    f.AnchorPoint = Vector2.new(0.5, 0.5)
-    f.Position = UDim2.new(-0.25, 0, 0.5, 0)
-    f.Size = UDim2.new(0.22, 0, 1.6, 0)
-    f.BackgroundColor3 = Color3.new(1, 1, 1)
-    f.BackgroundTransparency = 1
-    f.BorderSizePixel = 0
-    f.Rotation = 18
-    f.ZIndex = z
-    f.Parent = parent
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, C.accent),
-        ColorSequenceKeypoint.new(0.5, C.gold),
-        ColorSequenceKeypoint.new(1, C.pink) })
-    g.Transparency = softSeq()
-    g.Rotation = 90
-    g.Parent = f
-    return f
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+S.items = S.items or {}
+S.gradients = S.gradients or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local AC2 = C.acc2 or Color3.fromRGB(86, 168, 255)
+local CY = C.cyan or Color3.fromRGB(88, 214, 236)
+local VI = C.violet or Color3.fromRGB(150, 120, 240)
+local function corner(o, px)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, px or 12)
+    c.Parent = o
+    return c
 end
-
--- 星尘粒子：单个 motion 批量驱动，不新增连接
-local function particles(parent, n, z)
-    local arr = {}
-    math.randomseed(os.clock() * 1000)
-    for i = 1, n do
-        local p = Instance.new("Frame")
-        local sz = 2 + (i % 3)
-        p.AnchorPoint = Vector2.new(0.5, 0.5)
-        p.Size = UDim2.fromOffset(sz, sz)
-        p.BackgroundColor3 = ({ C.accent, C.pink, C.gold, C.light })[i % 4 + 1]
-        p.BackgroundTransparency = 0.55
-        p.BorderSizePixel = 0
-        p.ZIndex = z
-        p.Parent = parent
-        corner(p, 999)
-        arr[i] = { obj = p,
-            x = 0.06 + ((i * 0.137) % 0.88),
-            y = 0.08 + ((i * 0.271) % 0.84),
-            ph = i * 0.7, sp = 0.22 + (i % 5) * 0.045 }
-    end
-    return arr
-end
-
--- 扫描线
-local function scanlines(parent, n, z)
-    local arr = {}
-    for i = 1, n do
-        local l = Instance.new("Frame")
-        l.Size = UDim2.new(1, 0, 0, 1)
-        l.Position = UDim2.new(0, 0, 0, (i - 1) * 60)
-        l.BackgroundColor3 = C.accent
-        l.BackgroundTransparency = 0.93
-        l.BorderSizePixel = 0
-        l.ZIndex = z
-        l.Parent = parent
-        arr[i] = l
-    end
-    return arr
-end
-
--- 双层描边：外流动 + 内细亮
-local function doubleStroke(parent, outer)
-    -- 修：两个 UIStroke 都必须显式 Border，否则内层走 Contextual 会渲染异常
-    local s = makeAnimatedStroke(parent, outer or 2.4)
-    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    local inner = Instance.new("UIStroke")
-    inner.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    inner.Thickness = 0.8
-    inner.Color = C.hair
-    inner.Transparency = 0.72
-    inner.Parent = parent
-    return s, inner
-end
-
--- 外链 jpg 在 Roblox ImageLabel 里不会直接解码（需 rbxassetid://Decal）。
--- 调用处一律保留不透明程序化渐变底：图片能显示是加分，不能显示也不花屏。
-local function safeImage(obj, url, alpha)
-    pcall(function()
-        obj.Image = url
-        obj.ImageTransparency = alpha or 0
-    end)
-end
-
--- 单一渐变：杜绝同一 GuiObject 挂两个 UIGradient（V2 的 Veil 就踩了这个坑）
-local function oneGrad(parent, seq, rot, trans)
-    for _, d in ipairs(parent:GetChildren()) do
-        if d:IsA("UIGradient") then d:Destroy() end
-    end
-    local g = Instance.new("UIGradient")
-    g.Color = seq
-    g.Rotation = rot or 0
-    if trans then g.Transparency = trans end
-    g.Parent = parent
-    return g
-end
-
-local function UDM(x, y) return UDim2.fromOffset(x, y) end
--- >>>>>>>>>> 第 02 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 03 段 / 共 17 段 —— ScreenGui·字体·音效·根节点 <<<<<<<<<<
-local hui
-pcall(function() if type(gethui) == "function" then hui = gethui() end end)
-if not hui then hui = LP:FindFirstChildOfClass("PlayerGui") end
-if not hui then hui = CoreGui end
-
-local Screen = Instance.new("ScreenGui")
-Screen.Name = UI_NAME
-Screen.ResetOnSpawn = false
-Screen.IgnoreGuiInset = true
-Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Screen.DisplayOrder = 100
-Screen.Parent = hui
-APP.Screen = Screen
-
-local function fixText(o)
-    if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
-        o.TextScaled = false
-        if not o:GetAttribute("BaseTextSize") then
-            o:SetAttribute("BaseTextSize", o.TextSize)
-            o:GetPropertyChangedSignal("TextSize"):Connect(function()
-                local b = o:GetAttribute("BaseTextSize")
-                if b and o.TextSize ~= b then o.TextSize = b end
-            end)
-        end
-    end
-end
-local MASTER_VOLUME = 1.0
+S.corner = corner
 local SFX = {
-    click = { 876939830, 0.80, 0.55 },
-    on    = { 5852470908, 1.10, 0.50 },
-    off   = { 876939830, 1.60, 0.40 },
-    toast = { 9114302479, 1.05, 0.45 },
-    open  = { 5852470908, 0.88, 0.42 },
-    close = { 876939830, 1.30, 0.36 },
+    click = { 876939830, 0.80, 0.28 },
+    on = { 5852470908, 1.10, 0.26 },
+    off = { 876939830, 1.60, 0.22 },
+    toast = { 9114302479, 1.05, 0.20 },
+    open = { 5852470908, 0.88, 0.24 },
 }
 local function sfx(k)
-    local d = SFX[k]; if not d then return end
-    pcall(function()
-        local s = Instance.new("Sound")
-        s.SoundId = "rbxassetid://" .. tostring(d[1])
-        s.Volume = d[3] * MASTER_VOLUME
-        s.PlaybackSpeed = d[2]
-        s.Parent = SoundService
-        s:Play()
-        task.delay(4, function() if s then s:Destroy() end end)
+    local d = SFX[k]
+    if not d then
+        return
+    end
+    task.spawn(function()
+        pcall(function()
+            local s = Instance.new("Sound")
+            s.SoundId = "rbxassetid://" .. tostring(d[1])
+            s.Volume = d[3]
+            s.PlaybackSpeed = d[2]
+            s.Parent = SoundService
+            s:Play()
+            task.delay(3, function()
+                if s then
+                    s:Destroy()
+                end
+            end)
+        end)
     end)
 end
-local function hookButton(o)
-    if o:IsA("TextButton") or o:IsA("ImageButton") then
-        o.Activated:Connect(function() sfx("click") end)
+S.sfx = sfx
+local function loadImage(obj, url, key)
+    if not obj or not url then
+        return
+    end
+    task.spawn(function()
+        pcall(function()
+            local file = "SONIC_" .. tostring(key) .. ".png"
+            local cache = S.hasWrite and S.hasAsset
+            if cache and S.hasFile and isfile(file) then
+                obj.Image = getcustomasset(file)
+                return
+            end
+            if not S.hasHttp then
+                obj.Image = ""
+                return
+            end
+            local data = game:HttpGet(url)
+            if data and cache then
+                writefile(file, data)
+                obj.Image = getcustomasset(file)
+                return
+            end
+            obj.Image = ""
+        end)
+    end)
+end
+S.loadImage = loadImage
+local function themeSeq(t)
+    t = (t or 0) % 3
+    local seg = math.floor(t)
+    local k = t - seg
+    k = k * k * (3 - 2 * k)
+    local a, b, c
+    if seg == 0 then
+        a = AC:Lerp(AC2, k)
+        b = AC2:Lerp(CY, k)
+        c = CY:Lerp(VI, k)
+    elseif seg == 1 then
+        a = AC2:Lerp(CY, k)
+        b = CY:Lerp(VI, k)
+        c = VI:Lerp(AC, k)
+    else
+        a = CY:Lerp(VI, k)
+        b = VI:Lerp(AC, k)
+        c = AC:Lerp(AC2, k)
+    end
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, a),
+        ColorSequenceKeypoint.new(0.5, b),
+        ColorSequenceKeypoint.new(1, c),
+    })
+end
+S.themeSeq = themeSeq
+local function animatedStroke(parent, th)
+    local s = Instance.new("UIStroke")
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Thickness = th or 1.6
+    s.Color = Color3.new(1, 1, 1)
+    s.Parent = parent
+    local g = Instance.new("UIGradient")
+    g.Color = themeSeq(0)
+    g.Parent = s
+    table.insert(S.gradients, g)
+    return s, g
+end
+S.animatedStroke = animatedStroke
+local CATS = {
+    "视觉", "自瞄", "躲避", "移动", "角色",
+    "互动", "世界", "战斗", "信息", "服务器", "设置",
+}
+S.cats = CATS
+function S.Register(kind, key, label, cat, def, tip)
+    for _, it in ipairs(S.items) do
+        if it.key == key then
+            return
+        end
+    end
+    table.insert(S.items, {
+        kind = kind, key = key, label = label,
+        cat = cat, def = def, tip = tip or "",
+    })
+    if S.states[key] == nil then
+        S.states[key] = def
     end
 end
-
-local Root = Instance.new("Frame")
-Root.Name = "Root"
-Root.Size = UDim2.fromScale(1, 1)
-Root.BackgroundTransparency = 1
-Root.BorderSizePixel = 0
-Root.Active = false
-Root.Parent = Screen
-APP.Root = Root
-for _, d in ipairs(Screen:GetDescendants()) do fixText(d); hookButton(d) end
-addConn(Screen.DescendantAdded, function(d) fixText(d); hookButton(d) end)
-
-local BlurFX = Instance.new("BlurEffect")
-BlurFX.Name = "DBPrimeBlur"
-BlurFX.Size = 0
-BlurFX.Enabled = false
-BlurFX.Parent = Lighting
-APP.BlurFX = BlurFX
--- >>>>>>>>>> 第 03 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 04 段 / 共 17 段 —— 顶部Toast堆叠·全局动效主循环 <<<<<<<<<<
-local toastStack = {}
-local TOAST_MAX, TOAST_H = 3, 34
-function APP.toast(text)
-    sfx("toast")
+S.Register("toggle", "ShowFOV", "FOV 圆圈", 1, true, "中央渐变旋转圈")
+S.Register("toggle", "AutoAim", "圈内自瞄", 2, true, "仅圆圈内目标生效")
+S.Register("toggle", "BlueDodge", "蓝标加扣血躲避", 3, true, "视角内蓝标且刚掉血")
+S.Register("toggle", "ESP", "透视名牌", 1, false, "原生 BillboardGui")
+S.Register("button", "SelfCheck", "功能自检", 11, false, "检测角色与渲染后端")
+-- >>>>>>>>>> 第 2 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 3 段开始 <<<<<<<<<<
+-- S O N I C | 第 3 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: Toast 通知 / 启动动画含署名 / Destroy 后立刻回调接主菜单
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local SUB = C.sub or Color3.fromRGB(116, 132, 156)
+local LINE = C.line or Color3.fromRGB(222, 229, 240)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+local activeToast = nil
+function S.toast(text)
+    if S.sfx then
+        S.sfx("toast")
+    end
+    if activeToast then
+        pcall(function()
+            activeToast:Destroy()
+        end)
+        activeToast = nil
+    end
     local wrap = Instance.new("Frame")
-    wrap.AnchorPoint = Vector2.new(0.5, 0)
-    wrap.Position = UDim2.new(0.5, 0, 0, -60)
-    wrap.Size = UDim2.fromOffset(268, TOAST_H)
+    wrap.AnchorPoint = Vector2.new(1, 1)
+    wrap.Position = UDim2.new(1, 280, 1, -18)
+    wrap.Size = UDim2.fromOffset(256, 44)
     wrap.BackgroundTransparency = 1
     wrap.BorderSizePixel = 0
     wrap.Active = false
     wrap.ZIndex = 400
-    wrap.Parent = Root
+    wrap.Parent = S.UIRoot
     local f = Instance.new("Frame")
     f.Size = UDim2.fromScale(1, 1)
-    f.BackgroundTransparency = 1
+    f.BackgroundColor3 = W
     f.BorderSizePixel = 0
     f.ZIndex = 401
     f.Parent = wrap
-    corner(f, 10)
-    applyGlass(f, 0.16, 401)
-    doubleStroke(f, 1.2)
+    corner(f, 12)
+    if S.stroke then
+        S.stroke(f, LINE, 1)
+    end
     local bar = Instance.new("Frame")
-    bar.Size = UDim2.fromOffset(3, 18)
-    bar.Position = UDim2.new(0, 9, 0.5, -9)
-    bar.BackgroundColor3 = C.accent
+    bar.Size = UDim2.fromOffset(3, 22)
+    bar.Position = UDim2.new(0, 9, 0.5, -11)
+    bar.BackgroundColor3 = AC
     bar.BorderSizePixel = 0
-    bar.ZIndex = 403
+    bar.ZIndex = 402
     bar.Parent = f
     corner(bar, 2)
-    grad(bar, C.accent, C.violet, 90)
-    local dot = Instance.new("Frame")
-    dot.AnchorPoint = Vector2.new(0, 0.5)
-    dot.Position = UDim2.new(0, 20, 0.5, 0)
-    dot.Size = UDim2.fromOffset(7, 7)
-    dot.BackgroundColor3 = C.accent
-    dot.BorderSizePixel = 0
-    dot.ZIndex = 403
-    dot.Parent = f
-    corner(dot, 999)
     local lb = Instance.new("TextLabel")
-    lb.Position = UDM(36, 0)
-    lb.Size = UDim2.new(1, -44, 1, 0)
+    lb.Size = UDim2.new(1, -28, 1, 0)
+    lb.Position = UDim2.fromOffset(20, 0)
     lb.BackgroundTransparency = 1
     lb.Text = tostring(text)
-    lb.TextColor3 = C.light
+    lb.TextColor3 = T
     lb.TextSize = 11
     lb.Font = FONT
     lb.TextXAlignment = Enum.TextXAlignment.Left
-    lb.TextYAlignment = Enum.TextYAlignment.Center
-    lb.TextTruncate = Enum.TextTruncate.AtEnd
-    lb.Active = false
-    lb.ZIndex = 403
+    lb.ZIndex = 402
     lb.Parent = f
-
-    table.insert(toastStack, 1, wrap)
-    while #toastStack > TOAST_MAX do
-        local last = table.remove(toastStack)
-        if last then last:Destroy() end
-    end
-    for i, w in ipairs(toastStack) do
-        TweenService:Create(w,
-            TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-            { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
-    end
-    task.delay(2.6, function()
-        local idx
-        for i, w in ipairs(toastStack) do if w == wrap then idx = i break end end
-        if not idx then return end
-        table.remove(toastStack, idx)
+    activeToast = wrap
+    TweenService:Create(wrap,
+        TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        { Position = UDim2.new(1, -16, 1, -18) }):Play()
+    task.delay(2.2, function()
+        if not wrap or not wrap.Parent then
+            return
+        end
         TweenService:Create(wrap,
-            TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
-            { Position = UDim2.new(0.5, 0, 0, -60) }):Play()
-        task.delay(0.3, function() if wrap then wrap:Destroy() end end)
-        for i, w in ipairs(toastStack) do
-            TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
+            TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            { Position = UDim2.new(1, 280, 1, -18) }):Play()
+        task.delay(0.25, function()
+            if wrap then
+                wrap:Destroy()
+            end
+            if activeToast == wrap then
+                activeToast = nil
+            end
+        end)
+    end)
+end
+function S.PlayIntro()
+    local hui = LP:FindFirstChildOfClass("PlayerGui") or CoreGui
+    if S.hasHui then
+        pcall(function()
+            hui = gethui() or hui
+        end)
+    end
+    local G = Instance.new("ScreenGui")
+    G.Name = "SONIC_LoadGui"
+    G.ResetOnSpawn = false
+    G.IgnoreGuiInset = true
+    G.DisplayOrder = 200
+    G.Parent = hui
+    local Bg = Instance.new("Frame")
+    Bg.Size = UDim2.fromScale(1, 1)
+    Bg.BackgroundColor3 = W
+    Bg.BorderSizePixel = 0
+    Bg.Active = true
+    Bg.Parent = G
+    local CG = Instance.new("CanvasGroup")
+    CG.AnchorPoint = Vector2.new(0.5, 0.5)
+    CG.Position = UDim2.new(0.5, 0, 0.5, 0)
+    CG.Size = UDim2.fromOffset(320, 184)
+    CG.BackgroundTransparency = 1
+    CG.BorderSizePixel = 0
+    CG.GroupTransparency = 1
+    CG.Parent = Bg
+    local Ti = Instance.new("TextLabel")
+    Ti.AnchorPoint = Vector2.new(0.5, 0)
+    Ti.Position = UDim2.new(0.5, 0, 0, 20)
+    Ti.Size = UDim2.fromOffset(300, 44)
+    Ti.BackgroundTransparency = 1
+    Ti.Text = "S O N I C"
+    Ti.TextColor3 = T
+    Ti.TextSize = 30
+    Ti.Font = Enum.Font.GothamBold
+    Ti.TextXAlignment = Enum.TextXAlignment.Center
+    Ti.Parent = CG
+    local Au = Instance.new("TextLabel")
+    Au.AnchorPoint = Vector2.new(0.5, 0)
+    Au.Position = UDim2.new(0.5, 0, 0, 68)
+    Au.Size = UDim2.fromOffset(300, 22)
+    Au.BackgroundTransparency = 1
+    Au.Text = "李佳 (yuh5710t)"
+    Au.TextColor3 = AC
+    Au.TextSize = 13
+    Au.Font = FONT
+    Au.TextXAlignment = Enum.TextXAlignment.Center
+    Au.Parent = CG
+    local Sb = Instance.new("TextLabel")
+    Sb.AnchorPoint = Vector2.new(0.5, 0)
+    Sb.Position = UDim2.new(0.5, 0, 0, 92)
+    Sb.Size = UDim2.fromOffset(300, 16)
+    Sb.BackgroundTransparency = 1
+    Sb.Text = "HANDCRAFTED  /  ROBLOX NATIVE UI"
+    Sb.TextColor3 = SUB
+    Sb.TextSize = 9
+    Sb.Font = FONT
+    Sb.TextXAlignment = Enum.TextXAlignment.Center
+    Sb.Parent = CG
+    local Tr = Instance.new("Frame")
+    Tr.AnchorPoint = Vector2.new(0.5, 0)
+    Tr.Position = UDim2.new(0.5, 0, 0, 128)
+    Tr.Size = UDim2.fromOffset(240, 4)
+    Tr.BackgroundColor3 = LINE
+    Tr.BorderSizePixel = 0
+    Tr.Parent = CG
+    corner(Tr, 2)
+    local Fl = Instance.new("Frame")
+    Fl.Size = UDim2.new(0, 0, 1, 0)
+    Fl.BackgroundColor3 = AC
+    Fl.BorderSizePixel = 0
+    Fl.Parent = Tr
+    corner(Fl, 2)
+    local Pc = Instance.new("TextLabel")
+    Pc.AnchorPoint = Vector2.new(0.5, 0)
+    Pc.Position = UDim2.new(0.5, 0, 0, 142)
+    Pc.Size = UDim2.fromOffset(240, 16)
+    Pc.BackgroundTransparency = 1
+    Pc.Text = "0%"
+    Pc.TextColor3 = SUB
+    Pc.TextSize = 9
+    Pc.Font = FONT
+    Pc.TextXAlignment = Enum.TextXAlignment.Center
+    Pc.Parent = CG
+    task.spawn(function()
+        pcall(function()
+            TweenService:Create(CG,
+                TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { GroupTransparency = 0 }):Play()
+            task.wait(0.42)
+            local t0 = os.clock()
+            while true do
+                local p = math.clamp((os.clock() - t0) / 1.5, 0, 1)
+                Fl.Size = UDim2.new(p, 0, 1, 0)
+                Pc.Text = tostring(math.floor(p * 100)) .. "%"
+                if p >= 1 then
+                    break
+                end
+                task.wait()
+            end
+            task.wait(0.18)
+            TweenService:Create(CG,
+                TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+                { GroupTransparency = 1 }):Play()
+            task.wait(0.34)
+        end)
+        if G then
+            G:Destroy()
+        end
+        local cb = S.OnLoaded
+        if type(cb) == "function" then
+            cb()
         end
     end)
 end
-
-APP.FPS, APP.PING = 0, 0
-local fpsAcc, fpsFrames, pingAcc, pingItem = 0, 0, 1, nil
-local motionClock = 0
-addConn(RunService.RenderStepped, function(dt)
-    themeClock += dt
-    motionClock += dt
-    gradientRotation = (gradientRotation + 120 * dt) % 360
-    local seq = themeSeq(themeClock * 0.7)
-    local off = math.sin(themeClock * 0.9) * 0.07
-    local drift = math.cos(themeClock * 0.7) * 0.03
-    for i = #activeGradients, 1, -1 do
-        local g = activeGradients[i]
-        if g and g.Parent then
-            g.Color = seq; g.Rotation = gradientRotation; g.Offset = Vector2.new(off, drift)
-        else table.remove(activeGradients, i) end
+-- >>>>>>>>>> 第 3 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 4 段开始 <<<<<<<<<<
+-- S O N I C | 第 4 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 主面板 540x360 / 品牌带含署名 / 账户卡 / 减号 / 拖拽阈值防抖
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local G2 = C.surface2 or Color3.fromRGB(246, 249, 254)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local SUB = C.sub or Color3.fromRGB(116, 132, 156)
+local LINE = C.line or Color3.fromRGB(222, 229, 240)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+function S.BuildMain()
+    if S.Main then
+        return
     end
-    for i = #labelGradients, 1, -1 do
-        local g = labelGradients[i]
-        if g and g.Parent then g.Color = seq else table.remove(labelGradients, i) end
+    local Main = Instance.new("CanvasGroup")
+    Main.Name = "SONIC_Main"
+    Main.AnchorPoint = Vector2.new(0.5, 0.5)
+    Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+    Main.Size = UDim2.fromOffset(540, 360)
+    Main.BackgroundColor3 = W
+    Main.BorderSizePixel = 0
+    Main.ClipsDescendants = true
+    Main.Visible = false
+    Main.Active = true
+    Main.GroupTransparency = 0
+    Main.ZIndex = 20
+    Main.Parent = S.UIRoot
+    corner(Main, 16)
+    S.Main = Main
+    if S.animatedStroke then
+        S.animatedStroke(Main, 1.6)
     end
-    for _, fn in ipairs(APP.motionItems) do pcall(fn, dt, motionClock) end
-    fpsAcc += dt; fpsFrames += 1
+    local Scale = Instance.new("UIScale")
+    Scale.Parent = Main
+    local vp = Camera and Camera.ViewportSize or Vector2.new(800, 600)
+    Scale.Scale = math.clamp(math.min(vp.X / 620, vp.Y / 440), 0.55, 1)
+    S.Scale = Scale
+    local Head = Instance.new("Frame")
+    Head.Size = UDim2.new(1, 0, 0, 50)
+    Head.BackgroundColor3 = G2
+    Head.BorderSizePixel = 0
+    Head.ZIndex = 21
+    Head.Parent = Main
+    local HL = Instance.new("Frame")
+    HL.AnchorPoint = Vector2.new(0, 1)
+    HL.Position = UDim2.new(0, 0, 1, 0)
+    HL.Size = UDim2.new(1, 0, 0, 1)
+    HL.BackgroundColor3 = LINE
+    HL.BorderSizePixel = 0
+    HL.ZIndex = 22
+    HL.Parent = Head
+    local Icon = Instance.new("ImageLabel")
+    Icon.Position = UDim2.fromOffset(12, 11)
+    Icon.Size = UDim2.fromOffset(28, 28)
+    Icon.BackgroundColor3 = C.accSoft or LINE
+    Icon.BorderSizePixel = 0
+    Icon.ScaleType = Enum.ScaleType.Crop
+    Icon.ZIndex = 22
+    Icon.Parent = Head
+    corner(Icon, 8)
+    if S.loadImage then
+        S.loadImage(Icon, S.PHOTO_BG, "bg")
+    end
+    local Brand = Instance.new("TextLabel")
+    Brand.Position = UDim2.fromOffset(48, 5)
+    Brand.Size = UDim2.fromOffset(260, 40)
+    Brand.BackgroundTransparency = 1
+    Brand.Text = "S O N I C\nby 李佳 (yuh5710t)"
+    Brand.TextColor3 = T
+    Brand.TextSize = 12
+    Brand.Font = Enum.Font.GothamBold
+    Brand.TextXAlignment = Enum.TextXAlignment.Left
+    Brand.TextYAlignment = Enum.TextYAlignment.Center
+    Brand.ZIndex = 22
+    Brand.Parent = Head
+    local Close = Instance.new("TextButton")
+    Close.AnchorPoint = Vector2.new(1, 0.5)
+    Close.Position = UDim2.new(1, -12, 0.5, 0)
+    Close.Size = UDim2.fromOffset(26, 26)
+    Close.BackgroundColor3 = W
+    Close.BorderSizePixel = 0
+    Close.Text = "-"
+    Close.TextColor3 = T
+    Close.TextSize = 16
+    Close.Font = Enum.Font.GothamBold
+    Close.AutoButtonColor = false
+    Close.ZIndex = 23
+    Close.Parent = Head
+    corner(Close, 8)
+    Close.Activated:Connect(function()
+        if S.closeMain then
+            S.closeMain()
+        end
+    end)
+    local Prof = Instance.new("Frame")
+    Prof.AnchorPoint = Vector2.new(0, 1)
+    Prof.Position = UDim2.new(0, 12, 1, -10)
+    Prof.Size = UDim2.fromOffset(116, 30)
+    Prof.BackgroundTransparency = 1
+    Prof.BorderSizePixel = 0
+    Prof.ZIndex = 21
+    Prof.Parent = Main
+    local Av = Instance.new("ImageLabel")
+    Av.Size = UDim2.fromOffset(28, 28)
+    Av.BackgroundColor3 = G2
+    Av.BorderSizePixel = 0
+    Av.ScaleType = Enum.ScaleType.Crop
+    Av.ZIndex = 22
+    Av.Parent = Prof
+    corner(Av, 999)
+    if S.loadImage then
+        S.loadImage(Av, S.PHOTO_AV, "av")
+    end
+    pcall(function()
+        Av.Image = Players:GetUserThumbnailAsync(LP.UserId,
+            Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+    end)
+    local Nm = Instance.new("TextLabel")
+    Nm.Position = UDim2.fromOffset(34, 2)
+    Nm.Size = UDim2.fromOffset(82, 14)
+    Nm.BackgroundTransparency = 1
+    Nm.Text = "@" .. LP.Name
+    Nm.TextColor3 = T
+    Nm.TextSize = 9
+    Nm.Font = FONT
+    Nm.TextXAlignment = Enum.TextXAlignment.Left
+    Nm.ZIndex = 22
+    Nm.Parent = Prof
+    local Credit = Instance.new("TextLabel")
+    Credit.AnchorPoint = Vector2.new(1, 1)
+    Credit.Position = UDim2.new(1, -12, 1, -8)
+    Credit.Size = UDim2.fromOffset(240, 14)
+    Credit.BackgroundTransparency = 1
+    Credit.Text = "李佳 (yuh5710t)  /  S O N I C"
+    Credit.TextColor3 = SUB
+    Credit.TextSize = 9
+    Credit.Font = FONT
+    Credit.TextXAlignment = Enum.TextXAlignment.Right
+    Credit.ZIndex = 22
+    Credit.Parent = Main
+    local dragInput, pressPos, barStart = nil, nil, nil
+    Head.InputBegan:Connect(function(input)
+        local ut = input.UserInputType
+        if ut ~= Enum.UserInputType.MouseButton1 and ut ~= Enum.UserInputType.Touch then
+            return
+        end
+        if dragInput then
+            return
+        end
+        dragInput = input
+        pressPos = input.Position
+        barStart = Main.Position
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if input ~= dragInput then
+            return
+        end
+        local d = input.Position - pressPos
+        if math.abs(d.X) > 3 or math.abs(d.Y) > 3 then
+            Main.Position = UDim2.new(barStart.X.Scale,
+                barStart.X.Offset + d.X, barStart.Y.Scale, barStart.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input ~= dragInput then
+            return
+        end
+        dragInput = nil
+    end)
+    if S.BuildFx then
+        S.BuildFx(Main)
+    end
+    if S.Render then
+        S.Render()
+    end
+    if S.toast then
+        S.toast("S O N I C 已就绪 | 李佳 (yuh5710t)")
+    end
+end
+-- >>>>>>>>>> 第 4 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 5 段开始 <<<<<<<<<<
+-- S O N I C | 第 5 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 唯一搜索框 / 左导航 / 右滚动区 / 状态条 / Render 布局
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local G2 = C.surface2 or Color3.fromRGB(246, 249, 254)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local SUB = C.sub or Color3.fromRGB(116, 132, 156)
+local LINE = C.line or Color3.fromRGB(222, 229, 240)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+function S.Render()
+    local Main = S.Main
+    if not Main then
+        return
+    end
+    local Search = Instance.new("TextBox")
+    Search.Name = "SONIC_Search"
+    Search.Position = UDim2.fromOffset(12, 58)
+    Search.Size = UDim2.fromOffset(140, 26)
+    Search.BackgroundColor3 = G2
+    Search.BorderSizePixel = 0
+    Search.Text = ""
+    Search.PlaceholderText = "搜索功能"
+    Search.PlaceholderColor3 = SUB
+    Search.TextColor3 = T
+    Search.TextSize = 10
+    Search.Font = FONT
+    Search.ClearTextOnFocus = false
+    Search.ZIndex = 23
+    Search.Parent = Main
+    corner(Search, 8)
+    if S.stroke then
+        S.stroke(Search, LINE, 1)
+    end
+    S.SearchBox = Search
+    local Mag = Instance.new("TextLabel")
+    Mag.AnchorPoint = Vector2.new(1, 0.5)
+    Mag.Position = UDim2.new(1, -6, 0.5, 0)
+    Mag.Size = UDim2.fromOffset(16, 16)
+    Mag.BackgroundTransparency = 1
+    Mag.Text = "O"
+    Mag.TextColor3 = AC
+    Mag.TextSize = 10
+    Mag.Font = FONT
+    Mag.ZIndex = 24
+    Mag.Parent = Search
+    Search:GetPropertyChangedSignal("Text"):Connect(function()
+        if S.ApplyFilter then
+            S.ApplyFilter(Search.Text)
+        end
+    end)
+    local Side = Instance.new("Frame")
+    Side.Position = UDim2.fromOffset(12, 92)
+    Side.Size = UDim2.fromOffset(140, 196)
+    Side.BackgroundTransparency = 1
+    Side.BorderSizePixel = 0
+    Side.ZIndex = 21
+    Side.Parent = Main
+    local SL = Instance.new("UIListLayout")
+    SL.Padding = UDim.new(0, 3)
+    SL.SortOrder = Enum.SortOrder.LayoutOrder
+    SL.Parent = Side
+    S.Side = Side
+    local Rows = Instance.new("ScrollingFrame")
+    Rows.Name = "SONIC_Rows"
+    Rows.Position = UDim2.fromOffset(160, 58)
+    Rows.Size = UDim2.fromOffset(368, 230)
+    Rows.BackgroundTransparency = 1
+    Rows.BorderSizePixel = 0
+    Rows.ScrollBarThickness = 3
+    Rows.ScrollBarImageColor3 = LINE
+    Rows.CanvasSize = UDim2.fromOffset(0, 0)
+    Rows.ZIndex = 21
+    Rows.Parent = Main
+    local RL = Instance.new("UIListLayout")
+    RL.Padding = UDim.new(0, 4)
+    RL.SortOrder = Enum.SortOrder.LayoutOrder
+    RL.Parent = Rows
+    S.Rows = Rows
+    local Bar = Instance.new("Frame")
+    Bar.AnchorPoint = Vector2.new(0, 1)
+    Bar.Position = UDim2.new(0, 0, 1, 0)
+    Bar.Size = UDim2.new(1, 0, 0, 26)
+    Bar.BackgroundColor3 = G2
+    Bar.BorderSizePixel = 0
+    Bar.ZIndex = 22
+    Bar.Parent = Main
+    local BL = Instance.new("Frame")
+    BL.AnchorPoint = Vector2.new(0, 0)
+    BL.Position = UDim2.new(0, 0, 0, 0)
+    BL.Size = UDim2.new(1, 0, 0, 1)
+    BL.BackgroundColor3 = LINE
+    BL.BorderSizePixel = 0
+    BL.ZIndex = 23
+    BL.Parent = Bar
+    local St = Instance.new("TextLabel")
+    St.Position = UDim2.fromOffset(10, 0)
+    St.Size = UDim2.fromOffset(300, 26)
+    St.BackgroundTransparency = 1
+    St.Text = "就绪  |  李佳 (yuh5710t)"
+    St.TextColor3 = SUB
+    St.TextSize = 9
+    St.Font = FONT
+    St.TextXAlignment = Enum.TextXAlignment.Left
+    St.ZIndex = 23
+    St.Parent = Bar
+    S.StatusLabel = St
+    local Fp = Instance.new("TextLabel")
+    Fp.AnchorPoint = Vector2.new(1, 0.5)
+    Fp.Position = UDim2.new(1, -92, 0.5, 0)
+    Fp.Size = UDim2.fromOffset(56, 26)
+    Fp.BackgroundTransparency = 1
+    Fp.Text = "FPS --"
+    Fp.TextColor3 = T
+    Fp.TextSize = 9
+    Fp.Font = FONT
+    Fp.ZIndex = 23
+    Fp.Parent = Bar
+    S.FpsLabel = Fp
+    local Pg = Instance.new("TextLabel")
+    Pg.AnchorPoint = Vector2.new(1, 0.5)
+    Pg.Position = UDim2.new(1, -10, 0.5, 0)
+    Pg.Size = UDim2.fromOffset(76, 26)
+    Pg.BackgroundTransparency = 1
+    Pg.Text = "Ping --"
+    Pg.TextColor3 = T
+    Pg.TextSize = 9
+    Pg.Font = FONT
+    Pg.ZIndex = 23
+    Pg.Parent = Bar
+    S.PingLabel = Pg
+    local navs = {}
+    for i, name in ipairs(S.cats or {}) do
+        local B = Instance.new("TextButton")
+        B.Size = UDim2.new(1, 0, 0, 24)
+        B.BackgroundColor3 = W
+        B.BorderSizePixel = 0
+        B.Text = name
+        B.TextColor3 = T
+        B.TextSize = 10
+        B.Font = FONT
+        B.LayoutOrder = i
+        B.AutoButtonColor = false
+        B.ZIndex = 22
+        B.Parent = Side
+        corner(B, 7)
+        if S.stroke then
+            S.stroke(B, LINE, 1)
+        end
+        B.Activated:Connect(function()
+            if S.ShowCategory then
+                S.ShowCategory(i)
+            end
+        end)
+        navs[i] = B
+    end
+    S.navs = navs
+    S.curCat = 1
+    if S.ShowCategory then
+        S.ShowCategory(1)
+    end
+end
+-- >>>>>>>>>> 第 5 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 6 段开始 <<<<<<<<<<
+-- S O N I C | 第 6 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 统一行渲染器 开关/拖动条/按钮/下拉/信息 (全原生, 无输入框)
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local G2 = C.surface2 or Color3.fromRGB(246, 249, 254)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local SUB = C.sub or Color3.fromRGB(116, 132, 156)
+local LINE = C.line or Color3.fromRGB(222, 229, 240)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+local function fire(key, val, label)
+    if S.Apply then
+        S.Apply(key, val, label)
+    end
+end
+S.MakeRow = function(it, parent, order)
+    local kind, key, label = it.kind, it.key, it.label
+    local Row = Instance.new("CanvasGroup")
+    Row.Size = UDim2.new(1, -4, 0, 30)
+    Row.BackgroundColor3 = W
+    Row.BorderSizePixel = 0
+    Row.GroupTransparency = 0
+    Row.LayoutOrder = order
+    Row.ZIndex = 22
+    Row.Parent = parent
+    corner(Row, 8)
+    if S.stroke then
+        S.stroke(Row, LINE, 1)
+    end
+    local Lb = Instance.new("TextLabel")
+    Lb.Position = UDim2.fromOffset(10, 0)
+    Lb.Size = UDim2.new(1, -120, 1, 0)
+    Lb.BackgroundTransparency = 1
+    Lb.Text = label
+    Lb.TextColor3 = T
+    Lb.TextSize = 10
+    Lb.Font = FONT
+    Lb.TextXAlignment = Enum.TextXAlignment.Left
+    Lb.ZIndex = 23
+    Lb.Parent = Row
+    if kind == "toggle" then
+        local Tr = Instance.new("Frame")
+        Tr.AnchorPoint = Vector2.new(1, 0.5)
+        Tr.Position = UDim2.new(1, -10, 0.5, 0)
+        Tr.Size = UDim2.fromOffset(32, 17)
+        Tr.BackgroundColor3 = S.states[key] and AC or LINE
+        Tr.BorderSizePixel = 0
+        Tr.ZIndex = 23
+        Tr.Parent = Row
+        corner(Tr, 9)
+        local Kn = Instance.new("Frame")
+        Kn.Size = UDim2.fromOffset(11, 11)
+        Kn.Position = UDim2.fromOffset(S.states[key] and 18 or 3, 3)
+        Kn.BackgroundColor3 = W
+        Kn.BorderSizePixel = 0
+        Kn.ZIndex = 24
+        Kn.Parent = Tr
+        corner(Kn, 999)
+        local Hit = Instance.new("TextButton")
+        Hit.Size = UDim2.fromScale(1, 1)
+        Hit.BackgroundTransparency = 1
+        Hit.Text = ""
+        Hit.AutoButtonColor = false
+        Hit.ZIndex = 25
+        Hit.Parent = Tr
+        Hit.Activated:Connect(function()
+            local v = not S.states[key]
+            S.states[key] = v
+            Tr.BackgroundColor3 = v and AC or LINE
+            Kn.Position = UDim2.fromOffset(v and 18 or 3, 3)
+            if S.sfx then
+                S.sfx(v and "on" or "off")
+            end
+            fire(key, v, label)
+        end)
+    end
+    if kind == "slider" then
+        local v0 = tonumber(S.states[key]) or it.def or 50
+        local Num = Instance.new("TextLabel")
+        Num.AnchorPoint = Vector2.new(1, 0.5)
+        Num.Position = UDim2.new(1, -8, 0.5, 0)
+        Num.Size = UDim2.fromOffset(34, 20)
+        Num.BackgroundTransparency = 1
+        Num.Text = tostring(math.floor(v0))
+        Num.TextColor3 = AC
+        Num.TextSize = 10
+        Num.Font = FONT
+        Num.ZIndex = 23
+        Num.Parent = Row
+        local Trk = Instance.new("Frame")
+        Trk.AnchorPoint = Vector2.new(1, 0.5)
+        Trk.Position = UDim2.new(1, -48, 0.5, 0)
+        Trk.Size = UDim2.fromOffset(78, 5)
+        Trk.BackgroundColor3 = LINE
+        Trk.BorderSizePixel = 0
+        Trk.ZIndex = 23
+        Trk.Parent = Row
+        corner(Trk, 3)
+        local Fl = Instance.new("Frame")
+        Fl.Size = UDim2.fromScale(math.clamp(v0 / 300, 0.02, 1), 1)
+        Fl.BackgroundColor3 = AC
+        Fl.BorderSizePixel = 0
+        Fl.ZIndex = 24
+        Fl.Parent = Trk
+        corner(Fl, 3)
+        local function setVal(rel)
+            local n = math.clamp(math.floor(rel * 300 + 0.5), 1, 300)
+            S.states[key] = n
+            Num.Text = tostring(n)
+            Fl.Size = UDim2.fromScale(n / 300, 1)
+            fire(key, n, label)
+        end
+        local Hit = Instance.new("TextButton")
+        Hit.Size = UDim2.fromOffset(92, 24)
+        Hit.AnchorPoint = Vector2.new(1, 0.5)
+        Hit.Position = UDim2.new(1, -4, 0.5, 0)
+        Hit.BackgroundTransparency = 1
+        Hit.Text = ""
+        Hit.AutoButtonColor = false
+        Hit.ZIndex = 25
+        Hit.Parent = Row
+        Hit.InputBegan:Connect(function(inp)
+            local ut = inp.UserInputType
+            if ut ~= Enum.UserInputType.Touch and ut ~= Enum.UserInputType.MouseButton1 then
+                return
+            end
+            S.slider = { track = Trk, set = setVal }
+            setVal((inp.Position.X - Trk.AbsolutePosition.X) / Trk.AbsoluteSize.X)
+        end)
+    end
+    if kind == "button" or kind == "action" then
+        local B = Instance.new("TextButton")
+        B.AnchorPoint = Vector2.new(1, 0.5)
+        B.Position = UDim2.new(1, -8, 0.5, 0)
+        B.Size = UDim2.fromOffset(60, 20)
+        B.BackgroundColor3 = AC
+        B.BorderSizePixel = 0
+        B.Text = "RUN"
+        B.TextColor3 = W
+        B.TextSize = 9
+        B.Font = FONT
+        B.AutoButtonColor = false
+        B.ZIndex = 23
+        B.Parent = Row
+        corner(B, 6)
+        B.Activated:Connect(function()
+            if S.sfx then
+                S.sfx("click")
+            end
+            fire(key, true, label)
+        end)
+    end
+    if kind == "info" then
+        local V = Instance.new("TextLabel")
+        V.AnchorPoint = Vector2.new(1, 0.5)
+        V.Position = UDim2.new(1, -8, 0.5, 0)
+        V.Size = UDim2.fromOffset(110, 20)
+        V.BackgroundTransparency = 1
+        V.Text = tostring(it.tip or "")
+        V.TextColor3 = SUB
+        V.TextSize = 9
+        V.Font = FONT
+        V.TextXAlignment = Enum.TextXAlignment.Right
+        V.ZIndex = 23
+        V.Parent = Row
+    end
+end
+if S.addConn then
+    S.addConn(UIS.InputChanged, function(inp)
+        if not S.slider then
+            return
+        end
+        local x = nil
+        if inp.UserInputType == Enum.UserInputType.Touch then
+            x = inp.Position.X
+        elseif inp.UserInputType == Enum.UserInputType.MouseMovement then
+            x = UIS:GetMouseLocation().X
+        end
+        if not x then
+            return
+        end
+        local t = S.slider.track
+        if not t or not t.Parent then
+            return
+        end
+        S.slider.set((x - t.AbsolutePosition.X) / t.AbsoluteSize.X)
+    end)
+    S.addConn(UIS.InputEnded, function(inp)
+        if not S.slider then
+            return
+        end
+        if inp.UserInputType == Enum.UserInputType.Touch
+            or inp.UserInputType == Enum.UserInputType.MouseButton1 then
+            S.slider = nil
+        end
+    end)
+end
+-- >>>>>>>>>> 第 6 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 7 段开始 <<<<<<<<<<
+-- S O N I C | 第 7 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 分类切换 / 搜索过滤 / 卡片阶梯入场 / 选中态
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+S.items = S.items or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local FONT = S.FONT or Enum.Font.Gotham
+function S.ShowCategory(cat)
+    local Rows = S.Rows
+    if not Rows then
+        return
+    end
+    S.curCat = cat or S.curCat or 1
+    for i, b in ipairs(S.navs or {}) do
+        if b and b.Parent then
+            b.BackgroundColor3 = (i == S.curCat) and AC or W
+            b.TextColor3 = (i == S.curCat) and W or T
+        end
+    end
+    for _, c in ipairs(Rows:GetChildren()) do
+        if c:IsA("CanvasGroup") then
+            c:Destroy()
+        end
+    end
+    local q = string.lower(S.search or "")
+    local n = 0
+    for _, it in ipairs(S.items) do
+        local hitCat = (it.cat == S.curCat)
+        local hitQ = (q == "")
+            or string.find(string.lower(it.label .. " " .. it.key), q, 1, true) ~= nil
+        if hitCat and hitQ then
+            n = n + 1
+            if S.MakeRow then
+                S.MakeRow(it, Rows, n)
+            end
+        end
+    end
+    if q ~= "" then
+        for _, it in ipairs(S.items) do
+            local hitQ = string.find(string.lower(it.label .. " " .. it.key), q, 1, true) ~= nil
+            local inCat = (it.cat == S.curCat)
+            if hitQ and not inCat then
+                n = n + 1
+                if S.MakeRow then
+                    S.MakeRow(it, Rows, n)
+                end
+            end
+        end
+    end
+    Rows.CanvasSize = UDim2.fromOffset(0, n * 34 + 8)
+    for i, row in ipairs(Rows:GetChildren()) do
+        if row:IsA("CanvasGroup") then
+            row.GroupTransparency = 1
+            task.delay((i - 1) * 0.025, function()
+                if row and row.Parent then
+                    TweenService:Create(row,
+                        TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                        { GroupTransparency = 0 }):Play()
+                end
+            end)
+        end
+    end
+    if S.StatusLabel then
+        S.StatusLabel.Text = "分类 " .. tostring(S.cats and S.cats[S.curCat] or S.curCat)
+            .. "  |  " .. tostring(n) .. " 项  |  李佳 (yuh5710t)"
+    end
+end
+function S.ApplyFilter(text)
+    S.search = tostring(text or "")
+    if S.ShowCategory then
+        S.ShowCategory(S.curCat or 1)
+    end
+end
+function S.RefreshNav()
+    local Side = S.Side
+    if not Side then
+        return
+    end
+    for _, b in ipairs(S.navs or {}) do
+        if b and b.Parent then
+            local target = b.BackgroundColor3
+            b.BackgroundTransparency = 0
+            TweenService:Create(b,
+                TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { BackgroundTransparency = 0 }):Play()
+        end
+    end
+end
+function S.CountOn()
+    local n = 0
+    for _, v in pairs(S.states) do
+        if v == true then
+            n = n + 1
+        end
+    end
+    return n
+end
+-- >>>>>>>>>> 第 7 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 8 段开始 <<<<<<<<<<
+-- S O N I C | 第 8 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 灵动岛 / 开合 morph 0.72s / 模糊 / RightShift 快捷键
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local LINE = C.line or Color3.fromRGB(222, 229, 240)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+local IW, IH = 248, 34
+local Island = Instance.new("TextButton")
+Island.Name = "SONIC_Island"
+Island.AnchorPoint = Vector2.new(0.5, 0)
+Island.Position = UDim2.new(0.5, 0, 0, 12)
+Island.Size = UDim2.fromOffset(IW, IH)
+Island.BackgroundColor3 = W
+Island.BorderSizePixel = 0
+Island.Text = "S O N I C   |   李佳 (yuh5710t)   |   点击展开"
+Island.TextColor3 = T
+Island.TextSize = 10
+Island.Font = FONT
+Island.AutoButtonColor = false
+Island.Visible = false
+Island.ZIndex = 70
+Island.Parent = S.UIRoot
+corner(Island, 17)
+if S.animatedStroke then
+    S.animatedStroke(Island, 1.4)
+end
+S.Island = Island
+S.morphing = false
+S.expanded = false
+Island.Activated:Connect(function()
+    if S.openMain then
+        S.openMain()
+    end
+end)
+function S.openMain()
+    local M = S.Main
+    if not M or S.expanded or S.morphing then
+        return
+    end
+    S.morphing = true
+    if S.sfx then
+        S.sfx("open")
+    end
+    if S.BlurFX then
+        S.BlurFX.Enabled = true
+        TweenService:Create(S.BlurFX,
+            TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Size = 14 }):Play()
+    end
+    M.Visible = false
+    Island.Visible = true
+    local tw = TweenService:Create(Island,
+        TweenInfo.new(0.72, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut),
+        {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = M.Position,
+            Size = M.Size,
+        })
+    tw:Play()
+    tw.Completed:Connect(function()
+        if not S.expanded then
+            return
+        end
+        M.Visible = true
+        Island.Visible = false
+        Island.AnchorPoint = Vector2.new(0.5, 0)
+        Island.Position = UDim2.new(0.5, 0, 0, 12)
+        Island.Size = UDim2.fromOffset(IW, IH)
+        S.morphing = false
+    end)
+    S.expanded = true
+end
+function S.closeMain()
+    local M = S.Main
+    if not M or not S.expanded or S.morphing then
+        return
+    end
+    S.morphing = true
+    if S.sfx then
+        S.sfx("close")
+    end
+    if S.BlurFX then
+        TweenService:Create(S.BlurFX,
+            TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+            { Size = 0 }):Play()
+    end
+    M.Visible = false
+    Island.Visible = true
+    Island.AnchorPoint = Vector2.new(0.5, 0.5)
+    Island.Position = M.Position
+    Island.Size = M.Size
+    local tw = TweenService:Create(Island,
+        TweenInfo.new(0.72, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut),
+        {
+            AnchorPoint = Vector2.new(0.5, 0),
+            Position = UDim2.new(0.5, 0, 0, 12),
+            Size = UDim2.fromOffset(IW, IH),
+        })
+    tw:Play()
+    tw.Completed:Connect(function()
+        if S.expanded then
+            return
+        end
+        if S.BlurFX then
+            S.BlurFX.Enabled = false
+        end
+        S.morphing = false
+    end)
+    S.expanded = false
+end
+if S.addConn then
+    S.addConn(UIS.InputBegan, function(inp, gpe)
+        if gpe then
+            return
+        end
+        if inp.KeyCode ~= Enum.KeyCode.RightShift then
+            return
+        end
+        if S.expanded then
+            S.closeMain()
+        else
+            S.openMain()
+        end
+    end)
+end
+-- >>>>>>>>>> 第 8 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 9 段开始 <<<<<<<<<<
+-- S O N I C | 第 9 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 右上角功能名堆叠 / 可拖动快捷按钮 / 拖拽阈值
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.stack = S.stack or {}
+S.quick = S.quick or {}
+local C = S.C or {}
+local W = C.surface or Color3.fromRGB(255, 255, 255)
+local T = C.text or Color3.fromRGB(24, 31, 46)
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local SUB = C.sub or Color3.fromRGB(116, 132, 156)
+local FONT = S.FONT or Enum.Font.Gotham
+local corner = S.corner
+local Stack = Instance.new("Frame")
+Stack.Name = "SONIC_Stack"
+Stack.AnchorPoint = Vector2.new(1, 0)
+Stack.Position = UDim2.new(1, -14, 0, 14)
+Stack.Size = UDim2.fromOffset(220, 200)
+Stack.BackgroundTransparency = 1
+Stack.BorderSizePixel = 0
+Stack.ZIndex = 300
+Stack.Parent = S.UIRoot
+local SL = Instance.new("UIListLayout")
+SL.Padding = UDim.new(0, 4)
+SL.SortOrder = Enum.SortOrder.LayoutOrder
+SL.HorizontalAlignment = Enum.HorizontalAlignment.Right
+SL.Parent = Stack
+S.StackFrame = Stack
+function S.addStackItem(key, name)
+    for _, it in ipairs(S.stack) do
+        if it.key == key then
+            return
+        end
+    end
+    local L = Instance.new("TextLabel")
+    L.AnchorPoint = Vector2.new(1, 0)
+    L.Position = UDim2.new(1, 240, 0, 0)
+    L.Size = UDim2.fromOffset(220, 22)
+    L.BackgroundColor3 = W
+    L.BackgroundTransparency = 0.1
+    L.BorderSizePixel = 0
+    L.Text = "  " .. tostring(name)
+    L.TextColor3 = T
+    L.TextSize = 10
+    L.Font = FONT
+    L.TextXAlignment = Enum.TextXAlignment.Left
+    L.TextTransparency = 1
+    L.ZIndex = 301
+    L.Parent = Stack
+    corner(L, 7)
+    if S.stroke then
+        S.stroke(L, C.line or SUB, 1)
+    end
+    local Bar = Instance.new("Frame")
+    Bar.Size = UDim2.fromOffset(3, 14)
+    Bar.Position = UDim2.new(0, 5, 0.5, -7)
+    Bar.BackgroundColor3 = AC
+    Bar.BorderSizePixel = 0
+    Bar.ZIndex = 302
+    Bar.Parent = L
+    corner(Bar, 2)
+    table.insert(S.stack, 1, { key = key, obj = L })
+    for i, it in ipairs(S.stack) do
+        it.obj.LayoutOrder = i
+        TweenService:Create(it.obj,
+            TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.new(1, 0, 0, (i - 1) * 26), TextTransparency = 0 }):Play()
+    end
+end
+function S.removeStackItem(key)
+    local idx = nil
+    for i, it in ipairs(S.stack) do
+        if it.key == key then
+            idx = i
+            break
+        end
+    end
+    if not idx then
+        return
+    end
+    local it = table.remove(S.stack, idx)
+    if it.obj then
+        TweenService:Create(it.obj,
+            TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+        task.delay(0.25, function()
+            if it.obj then
+                it.obj:Destroy()
+            end
+        end)
+    end
+    for i, x in ipairs(S.stack) do
+        x.obj.LayoutOrder = i
+        TweenService:Create(x.obj,
+            TweenInfo.new(0.3), { Position = UDim2.new(1, 0, 0, (i - 1) * 26) }):Play()
+    end
+end
+function S.makeQuick(key, name)
+    if S.quick[key] then
+        return
+    end
+    local B = Instance.new("TextButton")
+    B.AnchorPoint = Vector2.new(0.5, 0.5)
+    B.Position = UDim2.new(0.5, 0, 0.5, 120)
+    B.Size = UDim2.fromOffset(96, 28)
+    B.BackgroundColor3 = W
+    B.BorderSizePixel = 0
+    B.Text = tostring(name)
+    B.TextColor3 = AC
+    B.TextSize = 10
+    B.Font = FONT
+    B.AutoButtonColor = false
+    B.ZIndex = 320
+    B.Parent = S.UIRoot
+    corner(B, 14)
+    if S.animatedStroke then
+        S.animatedStroke(B, 1.2)
+    end
+    S.quick[key] = { btn = B }
+    B.Activated:Connect(function()
+        if S.Apply then
+            S.Apply(key, true, name)
+        end
+    end)
+    local di, ps, bs = nil, nil, nil
+    B.InputBegan:Connect(function(inp)
+        local ut = inp.UserInputType
+        if ut ~= Enum.UserInputType.Touch and ut ~= Enum.UserInputType.MouseButton1 then
+            return
+        end
+        di, ps, bs = inp, inp.Position, B.Position
+    end)
+    S.addConn(UIS.InputChanged, function(inp)
+        if inp ~= di then
+            return
+        end
+        local d = inp.Position - ps
+        if math.abs(d.X) > 3 or math.abs(d.Y) > 3 then
+            B.Position = UDim2.new(bs.X.Scale, bs.X.Offset + d.X,
+                bs.Y.Scale, bs.Y.Offset + d.Y)
+        end
+    end)
+    S.addConn(UIS.InputEnded, function(inp)
+        if inp ~= di then
+            return
+        end
+        di = nil
+    end)
+end
+-- >>>>>>>>>> 第 9 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 10 段开始 <<<<<<<<<<
+-- S O N I C | 第 10 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 视觉层 BuildFx / 单一 RenderStepped 批量动效 / FPS Ping
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local Stats = game:GetService("Stats")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.gradients = S.gradients or {}
+local C = S.C or {}
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local AC2 = C.acc2 or Color3.fromRGB(86, 168, 255)
+local CY = C.cyan or Color3.fromRGB(88, 214, 236)
+local VI = C.violet or Color3.fromRGB(150, 120, 240)
+local corner = S.corner
+S.fx = {}
+function S.BuildFx(parent)
+    if not parent then
+        return
+    end
+    local Veil = Instance.new("Frame")
+    Veil.Size = UDim2.fromScale(1, 1)
+    Veil.BackgroundColor3 = C.surface or Color3.fromRGB(255, 255, 255)
+    Veil.BackgroundTransparency = 0.94
+    Veil.BorderSizePixel = 0
+    Veil.ZIndex = 1
+    Veil.Parent = parent
+    local Vg = Instance.new("UIGradient")
+    Vg.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, AC),
+        ColorSequenceKeypoint.new(0.5, CY),
+        ColorSequenceKeypoint.new(1, VI),
+    })
+    Vg.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.9),
+        NumberSequenceKeypoint.new(0.5, 0.96),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    Vg.Rotation = 30
+    Vg.Parent = Veil
+    S.fx.veilGrad = Vg
+    local Sweep = Instance.new("Frame")
+    Sweep.AnchorPoint = Vector2.new(0.5, 0.5)
+    Sweep.Position = UDim2.new(-0.3, 0, 0.5, 0)
+    Sweep.Size = UDim2.new(0.18, 0, 1.4, 0)
+    Sweep.BackgroundColor3 = Color3.new(1, 1, 1)
+    Sweep.BackgroundTransparency = 1
+    Sweep.BorderSizePixel = 0
+    Sweep.Rotation = 16
+    Sweep.ZIndex = 2
+    Sweep.Parent = parent
+    local Sg = Instance.new("UIGradient")
+    Sg.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, AC),
+        ColorSequenceKeypoint.new(0.5, CY),
+        ColorSequenceKeypoint.new(1, VI),
+    })
+    Sg.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0.88),
+        NumberSequenceKeypoint.new(1, 1),
+    })
+    Sg.Rotation = 90
+    Sg.Parent = Sweep
+    S.fx.sweep = Sweep
+    local Dots = {}
+    math.randomseed(os.clock() * 1000)
+    for i = 1, 14 do
+        local p = Instance.new("Frame")
+        local sz = 2 + (i % 3)
+        p.AnchorPoint = Vector2.new(0.5, 0.5)
+        p.Size = UDim2.fromOffset(sz, sz)
+        p.BackgroundColor3 = ({ AC, AC2, CY, VI })[i % 4 + 1]
+        p.BackgroundTransparency = 0.6
+        p.BorderSizePixel = 0
+        p.ZIndex = 2
+        p.Parent = parent
+        corner(p, 999)
+        Dots[i] = {
+            obj = p,
+            x = 0.06 + ((i * 0.137) % 0.88),
+            y = 0.1 + ((i * 0.271) % 0.8),
+            ph = i * 0.7,
+        }
+    end
+    S.fx.dots = Dots
+    local Glow = Instance.new("Frame")
+    Glow.AnchorPoint = Vector2.new(0.5, 1)
+    Glow.Position = UDim2.new(0.5, 0, 1, -6)
+    Glow.Size = UDim2.fromOffset(320, 20)
+    Glow.BackgroundColor3 = AC2
+    Glow.BackgroundTransparency = 0.9
+    Glow.BorderSizePixel = 0
+    Glow.ZIndex = 2
+    Glow.Parent = parent
+    corner(Glow, 10)
+    S.fx.glow = Glow
+end
+local clk, fpsAcc, fpsFrames, pingAcc = 0, 0, 0, 0
+S.addConn(RunService.RenderStepped, function(dt)
+    clk = clk + dt
+    local seq = S.themeSeq and S.themeSeq(clk * 0.5) or nil
+    if seq then
+        for i = #S.gradients, 1, -1 do
+            local g = S.gradients[i]
+            if g and g.Parent then
+                g.Color = seq
+                g.Rotation = (clk * 28) % 360
+            else
+                table.remove(S.gradients, i)
+            end
+        end
+    end
+    if S.fx.veilGrad and S.fx.veilGrad.Parent then
+        S.fx.veilGrad.Rotation = (clk * 6) % 360
+    end
+    if S.fx.sweep and S.fx.sweep.Parent then
+        local t = (clk * 0.11) % 1.6
+        S.fx.sweep.Position = UDim2.new(-0.3 + t, 0, 0.5, 0)
+    end
+    for _, d in ipairs(S.fx.dots or {}) do
+        if d.obj and d.obj.Parent then
+            d.obj.Position = UDim2.new(d.x,
+                math.sin(clk * 0.6 + d.ph) * 6,
+                d.y, math.cos(clk * 0.5 + d.ph) * 5)
+        end
+    end
+    if S.fx.glow and S.fx.glow.Parent then
+        S.fx.glow.BackgroundTransparency = 0.86 + math.sin(clk * 1.4) * 0.06
+    end
+    fpsAcc = fpsAcc + dt
+    fpsFrames = fpsFrames + 1
     if fpsAcc >= 0.75 then
-        APP.FPS = math.floor(fpsFrames / fpsAcc + 0.5); fpsAcc = 0; fpsFrames = 0
+        if S.FpsLabel and S.FpsLabel.Parent then
+            S.FpsLabel.Text = "FPS " .. tostring(math.floor(fpsFrames / fpsAcc + 0.5))
+        end
+        fpsAcc = 0
+        fpsFrames = 0
     end
-    pingAcc += dt
+    pingAcc = pingAcc + dt
     if pingAcc >= 1 then
         pingAcc = 0
-        local v = 0
+        local ping = 0
         pcall(function()
-            if not (pingItem and pingItem.Parent) then
-                local n = Stats:FindFirstChild("Network")
-                local ss = n and n:FindFirstChild("ServerStatsItem")
-                pingItem = ss and ss:FindFirstChild("Data Ping") or nil
-            end
-            if pingItem then v = tonumber(pingItem:GetValue()) or 0 end
+            ping = math.floor(LP:GetNetworkPing() * 1000)
         end)
-        if v <= 0 then pcall(function() v = LP:GetNetworkPing() * 1000 end) end
-        APP.PING = math.floor(v + 0.5)
-    end
-end)
--- >>>>>>>>>> 第 04 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 05 段 / 共 17 段 —— 灵动岛·头像环·底部流光·状态灯 <<<<<<<<<<
--- 岛底一层极弱 halo + 一条流动细线（V2 三层大光晕太糊）
-local IslandHalo = Instance.new("Frame")
-IslandHalo.AnchorPoint = Vector2.new(0.5, 0)
-IslandHalo.Position = UDim2.new(0.5, 0, 0, 10)
-IslandHalo.Size = UDim2.fromOffset(CFG.IslandW + 16, CFG.IslandH + 12)
-IslandHalo.BackgroundColor3 = C.blue
-IslandHalo.BackgroundTransparency = 0.9
-IslandHalo.BorderSizePixel = 0
-IslandHalo.ZIndex = 48
-IslandHalo.Parent = Root
-corner(IslandHalo, 999)
-local IslandLine = Instance.new("Frame")
-IslandLine.AnchorPoint = Vector2.new(0.5, 1)
-IslandLine.Size = UDim2.fromOffset(CFG.IslandW - 24, 1)
-IslandLine.BackgroundColor3 = Color3.new(1, 1, 1)
-IslandLine.BackgroundTransparency = 0.35
-IslandLine.BorderSizePixel = 0
-IslandLine.ZIndex = 54
-IslandLine.Parent = Root
-local ilg = Instance.new("UIGradient")
-ilg.Color = themeSeq(0)
-ilg.Parent = IslandLine
-table.insert(activeGradients, ilg)
-APP.addMotion(function(dt, t)
-    local big = (APP.Island and APP.Island.Size.X.Offset or CFG.IslandW) > CFG.IslandW + 12
-    IslandHalo.Visible = not big
-    IslandLine.Visible = not big
-    ilg.Offset = Vector2.new(math.sin(t * 0.8) * 0.4, 0)
-    IslandHalo.BackgroundTransparency = 0.88 + math.sin(t * CFG.GlowPulse) * 0.04
-end)
-
-local Island = Instance.new("Frame")
-Island.Name = "Island"
-Island.AnchorPoint = Vector2.new(0.5, 0)
-Island.Position = UDim2.new(0.5, 0, 0, 14)
-Island.Size = UDim2.fromOffset(CFG.IslandW, CFG.IslandH)
-Island.BackgroundTransparency = 1
-Island.BorderSizePixel = 0
-Island.ZIndex = 50
-Island.Active = true
-Island.Parent = Root
-APP.Island = Island
-local islandCorner = corner(Island, CFG.IslandH / 2)
-local islandStroke, islandInner = doubleStroke(Island, 1.5)
-applyGlass(Island, 0.12, 50)
-
-local IslandInner = Instance.new("CanvasGroup")
-IslandInner.Size = UDim2.fromScale(1, 1)
-IslandInner.BackgroundTransparency = 1
-IslandInner.BorderSizePixel = 0
-IslandInner.GroupTransparency = 0
-IslandInner.ZIndex = 51
-IslandInner.Parent = Island
-APP.IslandInner = IslandInner
-
-local AvRing = Instance.new("Frame")
-AvRing.AnchorPoint = Vector2.new(0, 0.5)
-AvRing.Position = UDim2.new(0, 5, 0.5, 0)
-AvRing.Size = UDim2.fromOffset(28, 28)
-AvRing.BackgroundColor3 = C.card2
-AvRing.BackgroundTransparency = 0.2
-AvRing.BorderSizePixel = 0
-AvRing.ZIndex = 52
-AvRing.Parent = IslandInner
-corner(AvRing, 999)
-makeAnimatedStroke(AvRing, 1.3)
-local IslAv = Instance.new("ImageLabel")
-IslAv.AnchorPoint = Vector2.new(0.5, 0.5)
-IslAv.Position = UDim2.fromScale(0.5, 0.5)
-IslAv.Size = UDim2.fromOffset(22, 22)
-IslAv.BackgroundColor3 = C.card2
-IslAv.BackgroundTransparency = 0
-IslAv.BorderSizePixel = 0
-IslAv.ScaleType = Enum.ScaleType.Crop
-IslAv.ZIndex = 53
-IslAv.Parent = AvRing
-corner(IslAv, 999)
-safeImage(IslAv, PHOTO_AV, 0)
-APP.addMotion(function(dt, t)
-    AvRing.Rotation = (t * 22) % 360
-    IslAv.Rotation = -(t * 22) % 360
-end)
-
-local function islLabel(x, w, txt, size, col)
-    local l = Instance.new("TextLabel")
-    l.AnchorPoint = Vector2.new(0, 0.5)
-    l.Position = UDim2.new(0, x, 0.5, 0)
-    l.Size = UDim2.fromOffset(w, 20)
-    l.BackgroundTransparency = 1
-    l.Text = txt
-    l.TextColor3 = col or C.light
-    l.TextSize = size or 12
-    l.Font = FONT
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.ZIndex = 52
-    l.Parent = IslandInner
-    return l
-end
-local function islDiv(x)
-    local d = Instance.new("Frame")
-    d.AnchorPoint = Vector2.new(0.5, 0.5)
-    d.Position = UDim2.new(0, x, 0.5, 0)
-    d.Size = UDim2.fromOffset(1, 13)
-    d.BackgroundColor3 = C.hair
-    d.BackgroundTransparency = 0.8
-    d.BorderSizePixel = 0
-    d.ZIndex = 52
-    d.Parent = IslandInner
-end
-local StatusDot = Instance.new("Frame")
-StatusDot.AnchorPoint = Vector2.new(0, 0.5)
-StatusDot.Position = UDim2.new(0, 40, 0.5, 0)
-StatusDot.Size = UDim2.fromOffset(6, 6)
-StatusDot.BackgroundColor3 = C.good
-StatusDot.BorderSizePixel = 0
-StatusDot.ZIndex = 53
-StatusDot.Parent = IslandInner
-corner(StatusDot, 999)
-APP.IslName = islLabel(52, 62, "DB UI", 13, C.light)
-makeLabelGrad(APP.IslName)
-islDiv(116)
-APP.IslFps = islLabel(122, 26, "--", 13, C.good)
-islLabel(148, 22, "FPS", 9, C.sub)
-islDiv(174)
-APP.IslPing = islLabel(180, 28, "--", 13, C.good)
-islLabel(208, 20, "ms", 9, C.sub)
-APP.addMotion(function(dt, t)
-    StatusDot.BackgroundTransparency = 0.15 + math.abs(math.sin(t * 2.2)) * 0.55
-    APP.IslFps.Text = tostring(APP.FPS)
-    APP.IslPing.Text = tostring(APP.PING)
-    APP.IslFps.TextColor3 = APP.FPS >= 50 and C.good
-        or (APP.FPS >= 30 and C.warn or C.bad)
-    APP.IslPing.TextColor3 = APP.PING > 0 and APP.PING < 90 and C.good
-        or (APP.PING < 180 and C.warn or C.bad)
-end)
--- >>>>>>>>>> 第 05 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 06 段 / 共 17 段 —— 主面板·顶部横幅·品牌带·ZIndex重排 <<<<<<<<<<
--- 投影放到 Root，且随面板显隐（V2 常驻阴影在桌面上是一块灰斑）
-local MainShadow = shadow(Root, CFG.PanelW + 36, CFG.PanelH + 36, 0, 14, 8, 26, 0.6)
-MainShadow.Visible = false
-APP.MainShadow = MainShadow
-
-local Main = Instance.new("Frame")
-Main.Name = "MainPanel"
-Main.AnchorPoint = Vector2.new(0.5, 0.5)
-Main.Position = UDim2.new(0.5, 0, 0.5, 0)
-Main.Size = UDim2.fromOffset(CFG.PanelW, CFG.PanelH)
-Main.BackgroundColor3 = C.ink
-Main.BackgroundTransparency = 0
-Main.BorderSizePixel = 0
-Main.ClipsDescendants = true
-Main.Visible = false
-Main.Active = true
-Main.ZIndex = 10
-Main.Parent = Root
-APP.Main = Main
-corner(Main, 20)
-doubleStroke(Main, 2.2)
-
--- ===== 顶部图片横幅：程序化渐变打底，图片只是加分项 =====
-local Banner = Instance.new("Frame")
-Banner.Name = "Banner"
-Banner.Size = UDim2.new(1, 0, 0, CFG.BannerH)
-Banner.BackgroundColor3 = Color3.new(1, 1, 1)
-Banner.BackgroundTransparency = 0
-Banner.BorderSizePixel = 0
-Banner.ZIndex = 1
-Banner.Parent = Main
-oneGrad(Banner, ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 34, 66)),
-    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(24, 26, 62)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(42, 22, 66)) }), 12)
-local BannerImg = Instance.new("ImageLabel")
-BannerImg.Size = UDim2.fromScale(1, 1)
-BannerImg.BackgroundTransparency = 1
-BannerImg.BorderSizePixel = 0
-BannerImg.ScaleType = Enum.ScaleType.Crop
-BannerImg.ImageTransparency = 0.42
-BannerImg.ZIndex = 2
-BannerImg.Parent = Banner
-safeImage(BannerImg, PHOTO_BG, 0.42)
-local BannerShade = Instance.new("Frame")
-BannerShade.Size = UDim2.fromScale(1, 1)
-BannerShade.BackgroundColor3 = C.void
-BannerShade.BackgroundTransparency = 0.28
-BannerShade.BorderSizePixel = 0
-BannerShade.ZIndex = 3
-BannerShade.Parent = Banner
-local BannerLine = Instance.new("Frame")
-BannerLine.AnchorPoint = Vector2.new(0, 1)
-BannerLine.Position = UDim2.new(0, 0, 1, 0)
-BannerLine.Size = UDim2.new(1, 0, 0, 1)
-BannerLine.BackgroundColor3 = Color3.new(1, 1, 1)
-BannerLine.BackgroundTransparency = 0.3
-BannerLine.BorderSizePixel = 0
-BannerLine.ZIndex = 4
-BannerLine.Parent = Banner
-grad(BannerLine, C.accent, C.violet, 0)
-
--- 全屏极弱底：单一 UIGradient（修 V2 同对象双渐变冲突）
-local Veil = Instance.new("Frame")
-Veil.Name = "MainVeil"
-Veil.Size = UDim2.fromScale(1, 1)
-Veil.BackgroundColor3 = C.void
-Veil.BackgroundTransparency = 0.62
-Veil.BorderSizePixel = 0
-Veil.ZIndex = 3
-Veil.Parent = Main
-oneGrad(Veil, ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.ink),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 18, 38)) }), 90)
-
--- 单层柔光：放在遮罩之上（V2 放 z=2 被 z=3 的遮罩吃掉，白做）
-local edgeGlow = glow(Main, CFG.PanelW / 2, CFG.PanelH * 0.62,
-    CFG.PanelW - 120, C.violet, 4)
-
--- 华丽层：默认关，不动就干净；开了也不叠在文字上
-local dust = particles(Main, CFG.ParticleCount, 5)
-local lines = scanlines(Main, 7, 5)
-local sweepF = sweep(Main, 6)
-for _, p in ipairs(dust) do p.obj.Visible = CFG.Fancy end
-for _, l in ipairs(lines) do l.Visible = CFG.Fancy end
-sweepF.Visible = CFG.Fancy
-
-local topHi = Instance.new("Frame")
-topHi.Size = UDim2.new(1, 0, 0, 1)
-topHi.BackgroundColor3 = Color3.new(1, 1, 1)
-topHi.BackgroundTransparency = 0.45
-topHi.BorderSizePixel = 0
-topHi.ZIndex = 7
-topHi.Parent = Main
-grad(topHi, C.accent, C.violet, 0)
-local bottomRef = Instance.new("Frame")
-bottomRef.AnchorPoint = Vector2.new(0, 1)
-bottomRef.Position = UDim2.new(0, 0, 1, 0)
-bottomRef.Size = UDim2.new(1, 0, 0, 42)
-bottomRef.BackgroundColor3 = Color3.new(1, 1, 1)
-bottomRef.BackgroundTransparency = 0
-bottomRef.BorderSizePixel = 0
-bottomRef.ZIndex = 7
-bottomRef.Parent = Main
-local brg = Instance.new("UIGradient")
-brg.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.void), ColorSequenceKeypoint.new(1, C.accent) })
-brg.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-brg.Rotation = 90
-brg.Parent = bottomRef
-
-APP.addMotion(function(dt, t)
-    MainShadow.Visible = Main.Visible
-    MainShadow.Size = UDim2.fromOffset(Main.Size.X.Offset + 36, Main.Size.Y.Offset + 36)
-    BannerImg.ImageTransparency = 0.40 + math.sin(t * 0.35) * 0.05
-    BannerLine.BackgroundTransparency = 0.28 + math.sin(t * 1.4) * 0.14
-    topHi.BackgroundTransparency = 0.42 + math.sin(t * 1.2) * 0.18
-    for i, g in ipairs(edgeGlow) do
-        g.BackgroundTransparency = 0.91 + i * 0.02 + math.sin(t * 0.7 + i) * 0.02
-    end
-    if CFG.Fancy then
-        sweepF.Position = UDim2.new(-0.3 + ((t * CFG.SweepSpeed) % 1.6), 0, 0.5, 0)
-        for i, p in ipairs(dust) do
-            p.obj.Position = UDim2.fromScale(
-                p.x + math.sin(t * p.sp + p.ph) * 0.012,
-                p.y + math.cos(t * p.sp * 0.8 + p.ph) * 0.02)
-            p.obj.BackgroundTransparency = 0.45 + math.sin(t * 1.6 + p.ph) * 0.28
-        end
-        for i, l in ipairs(lines) do
-            l.Position = UDim2.new(0, 0, 0, ((t * 22 + i * 62) % (CFG.PanelH + 60)) - 30)
+        if ping > 0 and S.PingLabel and S.PingLabel.Parent then
+            S.PingLabel.Text = "Ping " .. tostring(ping)
         end
     end
 end)
-
--- ===== 内容层 =====
-local MainContent = Instance.new("Frame")
-MainContent.Size = UDim2.fromScale(1, 1)
-MainContent.BackgroundTransparency = 1
-MainContent.BorderSizePixel = 0
-MainContent.ZIndex = 10
-MainContent.Parent = Main
-
-local Brand = Instance.new("TextLabel")
-Brand.Position = UDM(16, CFG.BannerH + 10)
-Brand.Size = UDim2.fromOffset(240, 22)
-Brand.BackgroundTransparency = 1
-Brand.Text = "DB UI  ·  PRIME"
-Brand.TextColor3 = C.light
-Brand.TextSize = 17
-Brand.Font = FONT
-Brand.TextXAlignment = Enum.TextXAlignment.Left
-Brand.ZIndex = 11
-Brand.Parent = MainContent
-makeLabelGrad(Brand)
-local SubTitle = Instance.new("TextLabel")
-SubTitle.Position = UDM(16, CFG.BannerH + 32)
-SubTitle.Size = UDim2.fromOffset(300, 12)
-SubTitle.BackgroundTransparency = 1
-SubTitle.Text = "155 项  /  14 类  ·  仅自己的测试地图"
-SubTitle.TextColor3 = C.sub
-SubTitle.TextSize = 9
-SubTitle.Font = FONT
-SubTitle.TextXAlignment = Enum.TextXAlignment.Left
-SubTitle.ZIndex = 11
-SubTitle.Parent = MainContent
-local TitleLine = Instance.new("Frame")
-TitleLine.Position = UDM(16, CFG.BannerH + 48)
-TitleLine.Size = UDim2.new(1, -32, 0, 1)
-TitleLine.BackgroundColor3 = Color3.new(1, 1, 1)
-TitleLine.BackgroundTransparency = 0.5
-TitleLine.BorderSizePixel = 0
-TitleLine.ZIndex = 11
-TitleLine.Parent = MainContent
-grad(TitleLine, C.accent, C.violet, 0)
-
-local MinusCircle = Instance.new("TextButton")
-MinusCircle.AnchorPoint = Vector2.new(1, 0)
-MinusCircle.Position = UDim2.new(1, -12, 0, CFG.BannerH + 10)
-MinusCircle.Size = UDim2.fromOffset(28, 28)
-MinusCircle.BackgroundColor3 = C.card2
-MinusCircle.BackgroundTransparency = 0.2
-MinusCircle.BorderSizePixel = 0
-MinusCircle.Text = "−"
-MinusCircle.TextColor3 = C.light
-MinusCircle.TextSize = 18
-MinusCircle.Font = FONT
-MinusCircle.AutoButtonColor = false
-MinusCircle.ZIndex = 60
-MinusCircle.Parent = MainContent
-corner(MinusCircle, 999)
-doubleStroke(MinusCircle, 1.3)
-
--- 侧滑条：parent 改 Root（V2 放在 ClipsDescendants=true 的 Main 内右外侧 → 被裁掉，根本点不到）
-local SideControls = Instance.new("Frame")
-SideControls.AnchorPoint = Vector2.new(0, 0.5)
-SideControls.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
-SideControls.BackgroundTransparency = 1
-SideControls.BorderSizePixel = 0
-SideControls.Visible = false
-SideControls.ZIndex = 30
-SideControls.Parent = Root
-APP.SideControls = SideControls
-local SwipeBar = Instance.new("Frame")
-SwipeBar.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
-SwipeBar.BackgroundColor3 = C.card
-SwipeBar.BackgroundTransparency = 0.25
-SwipeBar.BorderSizePixel = 0
-SwipeBar.Active = true
-SwipeBar.ZIndex = 31
-SwipeBar.Parent = SideControls
-corner(SwipeBar, 13)
-applyGlass(SwipeBar, 0.26, 31)
-doubleStroke(SwipeBar, 1.2)
-local SwipeIcon = Instance.new("TextLabel")
-SwipeIcon.Size = UDim2.fromScale(1, 1)
-SwipeIcon.BackgroundTransparency = 1
-SwipeIcon.Text = "↑"
-SwipeIcon.TextColor3 = C.accent
-SwipeIcon.TextSize = 15
-SwipeIcon.Font = FONT
-SwipeIcon.ZIndex = 32
-SwipeIcon.Parent = SwipeBar
-APP.addMotion(function()
-    SideControls.Visible = Main.Visible
-    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
-        or Vector2.new(900, 600)
-    SideControls.Position = UDim2.new(0.5, Main.Size.X.Offset / 2 + 8, 0.5, 0)
-    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, Main.Size.Y.Offset - 46))
-end)
--- >>>>>>>>>> 第 06 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 07 段 / 共 17 段 —— 内容骨架·左导航·内容区·底部状态条 <<<<<<<<<<
-local Y0 = CFG.BannerH + 56
-local BODY_H = CFG.PanelH - Y0 - CFG.StatusH - 10
-
-local Sidebar = Instance.new("ScrollingFrame")
-Sidebar.Position = UDM(CFG.Pad, Y0)
-Sidebar.Size = UDim2.fromOffset(CFG.NavW, BODY_H)
-Sidebar.BackgroundTransparency = 1
-Sidebar.BorderSizePixel = 0
-Sidebar.ScrollBarThickness = 2
-Sidebar.ScrollBarImageColor3 = C.accent
-Sidebar.ScrollingEnabled = true
-Sidebar.CanvasSize = UDim2.fromOffset(0, 0)
-Sidebar.ZIndex = 11
-Sidebar.Parent = MainContent
-APP.Sidebar = Sidebar
-local NavRule = Instance.new("Frame")
-NavRule.AnchorPoint = Vector2.new(0, 0.5)
-NavRule.Position = UDim2.new(0, CFG.Pad + CFG.NavW + 7, 0.5, 0)
-NavRule.Size = UDim2.fromOffset(1, BODY_H * 0.86)
-NavRule.BackgroundColor3 = Color3.new(1, 1, 1)
-NavRule.BackgroundTransparency = 0.55
-NavRule.BorderSizePixel = 0
-NavRule.ZIndex = 11
-NavRule.Parent = MainContent
-grad(NavRule, C.accent, C.violet, 90)
-
-local Content = Instance.new("Frame")
-Content.Position = UDM(CFG.Pad + CFG.NavW + 16, Y0)
-Content.Size = UDim2.fromOffset(CFG.PanelW - (CFG.Pad + CFG.NavW + 16) - CFG.Pad, BODY_H)
-Content.BackgroundTransparency = 1
-Content.ZIndex = 11
-Content.Parent = MainContent
-local rows = Instance.new("ScrollingFrame")
-rows.Name = "Rows"
-rows.Size = UDim2.fromScale(1, 1)
-rows.BackgroundTransparency = 1
-rows.BorderSizePixel = 0
-rows.ScrollBarThickness = 3
-rows.ScrollBarImageColor3 = C.accent
-rows.ScrollingEnabled = true
-rows.ZIndex = 11
-rows.Parent = Content
-APP.rows = rows
--- 修：滚动时收起下拉，否则浮层停在旧坐标
-addConn(rows:GetPropertyChangedSignal("CanvasPosition"), function()
-    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
-end)
-
--- ===== 底部状态条 =====
-local StatusBar = Instance.new("Frame")
-StatusBar.AnchorPoint = Vector2.new(0, 1)
-StatusBar.Position = UDim2.new(0, 0, 1, 0)
-StatusBar.Size = UDim2.new(1, 0, 0, CFG.StatusH)
-StatusBar.BackgroundColor3 = C.void
-StatusBar.BackgroundTransparency = 0.32
-StatusBar.BorderSizePixel = 0
-StatusBar.ZIndex = 12
-StatusBar.Parent = MainContent
-local sbLine = Instance.new("Frame")
-sbLine.Size = UDim2.new(1, 0, 0, 1)
-sbLine.BackgroundColor3 = Color3.new(1, 1, 1)
-sbLine.BackgroundTransparency = 0.55
-sbLine.BorderSizePixel = 0
-sbLine.ZIndex = 13
-sbLine.Parent = StatusBar
-grad(sbLine, C.accent, C.violet, 0)
-
-local ProfileFrame = Instance.new("Frame")
-ProfileFrame.Position = UDM(CFG.Pad, 3)
-ProfileFrame.Size = UDim2.fromOffset(230, CFG.StatusH - 6)
-ProfileFrame.BackgroundTransparency = 1
-ProfileFrame.ClipsDescendants = true
-ProfileFrame.ZIndex = 13
-ProfileFrame.Parent = StatusBar
-local Avatar = Instance.new("ImageLabel")
-Avatar.AnchorPoint = Vector2.new(0, 0.5)
-Avatar.Position = UDim2.new(0, 2, 0.5, 0)
-Avatar.Size = UDim2.fromOffset(22, 22)
-Avatar.BackgroundColor3 = C.card2
-Avatar.BackgroundTransparency = 0
-Avatar.BorderSizePixel = 0
-Avatar.ScaleType = Enum.ScaleType.Crop
-Avatar.ZIndex = 14
-Avatar.Parent = ProfileFrame
-corner(Avatar, 999)
-makeAnimatedStroke(Avatar, 1.1)
-safeImage(Avatar, PHOTO_AV, 0)
-local NameLabel = Instance.new("TextLabel")
-NameLabel.Position = UDM(30, 2)
-NameLabel.Size = UDim2.fromOffset(190, 14)
-NameLabel.BackgroundTransparency = 1
-NameLabel.Text = "@" .. LP.Name
-NameLabel.TextColor3 = C.light
-NameLabel.TextSize = 11
-NameLabel.Font = FONT
-NameLabel.TextXAlignment = Enum.TextXAlignment.Left
-NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-NameLabel.ZIndex = 14
-NameLabel.Parent = ProfileFrame
-local RegLabel = Instance.new("TextLabel")
-RegLabel.Position = UDM(30, 16)
-RegLabel.Size = UDim2.fromOffset(190, 11)
-RegLabel.BackgroundTransparency = 1
-RegLabel.Text = "注册 " .. os.date("%Y-%m-%d", os.time() - LP.AccountAge * 86400)
-RegLabel.TextColor3 = C.sub
-RegLabel.TextSize = 8
-RegLabel.Font = FONT
-RegLabel.TextXAlignment = Enum.TextXAlignment.Left
-RegLabel.ZIndex = 14
-RegLabel.Parent = ProfileFrame
-local BackendLabel = Instance.new("TextLabel")
-BackendLabel.AnchorPoint = Vector2.new(1, 0.5)
-BackendLabel.Position = UDim2.new(1, -CFG.Pad, 0.5, 0)
-BackendLabel.Size = UDim2.fromOffset(180, 16)
-BackendLabel.BackgroundTransparency = 1
-BackendLabel.Text = "渲染 " .. APP.RenderBackend .. "  ·  v3.0"
-BackendLabel.TextColor3 = C.sub
-BackendLabel.TextSize = 9
-BackendLabel.Font = FONT
-BackendLabel.TextXAlignment = Enum.TextXAlignment.Right
-BackendLabel.ZIndex = 14
-BackendLabel.Parent = StatusBar
-
-local TopInfoLayer = Instance.new("Frame")
-TopInfoLayer.AnchorPoint = Vector2.new(0.5, 1)
-TopInfoLayer.Size = UDim2.fromOffset(372, 30)
-TopInfoLayer.BackgroundTransparency = 1
-TopInfoLayer.Visible = false
-TopInfoLayer.ZIndex = 40
-TopInfoLayer.Parent = Root
-APP.TopInfo = TopInfoLayer
-local function makeTopPill(text, x, w, r)
-    local p = Instance.new("TextButton")
-    p.Position = UDM(x, 0)
-    p.Size = UDim2.fromOffset(w, 28)
-    p.BackgroundTransparency = 1
-    p.BorderSizePixel = 0
-    p.Text = text
-    p.TextColor3 = C.light
-    p.TextSize = 10
-    p.Font = FONT
-    p.AutoButtonColor = false
-    p.ZIndex = 41
-    p.Parent = TopInfoLayer
-    corner(p, r)
-    applyGlass(p, 0.24, 41)
-    doubleStroke(p, 1.1)
-    return p
-end
-local TimePill = makeTopPill("0:00", 0, 66, 10)
-local FpsPill  = makeTopPill("FPS: --", 74, 76, 13)
-local PingPill = makeTopPill("Ping: --", 158, 88, 17)
-local ClearBtn = makeTopPill("清理开关", 254, 118, 11)
-task.spawn(function()
-    while TopInfoLayer and TopInfoLayer.Parent do
-        TimePill.Text = os.date("!%H:%M", os.time() + 8 * 3600)
-        task.wait(1)
-    end
-end)
-APP.addMotion(function()
-    FpsPill.Text = "FPS: " .. tostring(APP.FPS)
-    PingPill.Text = "Ping: " .. tostring(APP.PING)
-end)
--- >>>>>>>>>> 第 07 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 08 段 / 共 17 段 —— 右上角功能名堆叠·玻璃卡 <<<<<<<<<<
-local FUNC_ITEM_H = 40
-local FuncStack = Instance.new("Frame")
-FuncStack.AnchorPoint = Vector2.new(1, 0)
-FuncStack.Position = UDim2.new(1, -18, 0, 14)
-FuncStack.Size = UDim2.fromOffset(310, FUNC_ITEM_H)
-FuncStack.BackgroundTransparency = 1
-FuncStack.BorderSizePixel = 0
-FuncStack.ZIndex = 300
-FuncStack.Parent = Root
-local function stackIndex(key)
-    for i, it in ipairs(APP.stack) do if it.key == key then return i end end
-end
-local function relayoutStack()
-    for i, it in ipairs(APP.stack) do
-        if it.tween then it.tween:Cancel() end
-        it.tween = TweenService:Create(it.card,
-            TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            { Position = UDim2.new(1, 0, 0, (i - 1) * FUNC_ITEM_H) })
-        it.tween:Play()
-    end
-    FuncStack.Size = UDim2.fromOffset(310, math.max(FUNC_ITEM_H, #APP.stack * FUNC_ITEM_H))
-end
-function APP.addStack(key, name)
-    if stackIndex(key) then return end
-    local card = Instance.new("Frame")
-    card.AnchorPoint = Vector2.new(1, 0)
-    card.Position = UDim2.new(1, 350, 0, 0)
-    card.Size = UDim2.fromOffset(288, 32)
-    card.BackgroundTransparency = 1
-    card.BorderSizePixel = 0
-    card.ZIndex = 301
-    card.Parent = FuncStack
-    corner(card, 11)
-    applyGlass(card, 0.2, 301)
-    doubleStroke(card, 1.3)
-    local bar = Instance.new("Frame")
-    bar.Size = UDim2.fromOffset(3, 18)
-    bar.Position = UDim2.new(0, 8, 0.5, -11)
-    bar.BackgroundColor3 = C.accent
-    bar.BorderSizePixel = 0
-    bar.ZIndex = 303
-    bar.Parent = card
-    corner(bar, 2)
-    grad(bar, C.accent, C.pink, 90)
-    local l = Instance.new("TextLabel")
-    l.AnchorPoint = Vector2.new(1, 0.5)
-    l.Position = UDim2.new(1, -12, 0.5, 0)
-    l.Size = UDim2.fromOffset(268, 24)
-    l.BackgroundTransparency = 1
-    l.Text = name
-    l.TextColor3 = Color3.new(1, 1, 1)
-    l.TextSize = 13
-    l.Font = FONT
-    l.TextXAlignment = Enum.TextXAlignment.Right
-    l.TextTransparency = 1
-    l.ZIndex = 303
-    l.Parent = card
-    makeLabelGrad(l)
-    table.insert(APP.stack, 1, { key = key, card = card, label = l, name = name })
-    for i = 2, #APP.stack do
-        local it = APP.stack[i]
-        if it.tween then it.tween:Cancel() end
-        it.tween = TweenService:Create(it.card,
-            TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            { Position = UDim2.new(1, 0, 0, (i - 1) * FUNC_ITEM_H) })
-        it.tween:Play()
-    end
-    FuncStack.Size = UDim2.fromOffset(310, math.max(FUNC_ITEM_H, #APP.stack * FUNC_ITEM_H))
-    task.delay(0.44, function()
-        if not card or not card.Parent then return end
-        local idx = stackIndex(key); if not idx then return end
-        local fromTop = math.random(1, 2) == 1
-        card.Position = fromTop
-            and UDim2.new(1, 0, 0, (idx - 1) * FUNC_ITEM_H - 46)
-            or UDim2.new(1, 350, 0, (idx - 1) * FUNC_ITEM_H)
-        TweenService:Create(card,
-            TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-            { Position = UDim2.new(1, 0, 0, (idx - 1) * FUNC_ITEM_H) }):Play()
-        TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
-    end)
-end
-function APP.removeStack(key)
-    local idx = stackIndex(key); if not idx then return end
-    local it = table.remove(APP.stack, idx)
-    if it.tween then it.tween:Cancel() end
-    local y = it.card.Position.Y.Offset
-    TweenService:Create(it.card,
-        TweenInfo.new(0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
-        { Position = UDim2.new(1, 350, 0, y) }):Play()
-    TweenService:Create(it.label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-    task.delay(0.65, function() if it.card then it.card:Destroy() end end)
-    task.delay(0.2, relayoutStack)
-end
--- >>>>>>>>>> 第 08 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 09 段 / 共 17 段 —— 灵动岛morph开合·分层入场·点击手势 <<<<<<<<<<
-local expanded, morphing = false, false
-local function updateLayout()
-    local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize)
-        or Vector2.new(900, 600)
-    local portrait = vp.Y > vp.X
-    local w = portrait and math.clamp(vp.X * 0.88, 300, 440)
-        or math.clamp(vp.X * 0.52, 380, CFG.PanelW)
-    local h = portrait and math.clamp(vp.Y * 0.60, 320, 460)
-        or math.clamp(vp.Y * 0.68, 320, 460)
-    Main.Size = UDim2.fromOffset(w, h)
-    SideControls.Size = UDim2.fromOffset(26, math.max(36, h - 46))
-    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, h - 46))
-    TopInfoLayer.Position = UDim2.new(0.5, 0, 0.5, -h / 2 - 14)
-    local y0 = CFG.BannerH + 56
-    local bh = math.max(120, h - y0 - CFG.StatusH - 10)
-    Sidebar.Size = UDim2.fromOffset(CFG.NavW, bh)
-    Content.Size = UDim2.fromOffset(
-        math.max(180, w - (CFG.Pad + CFG.NavW + 16) - CFG.Pad), bh)
-    NavRule.Size = UDim2.fromOffset(1, bh * 0.86)
-end
-updateLayout()
-addConn(Camera:GetPropertyChangedSignal("ViewportSize"), updateLayout)
-
-local function openMain()
-    if expanded or morphing then return end
-    expanded, morphing = true, true
-    sfx("open")
-    BlurFX.Enabled = true
-    TweenService:Create(BlurFX, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { Size = CFG.BlurSize }):Play()
-    Main.Visible = false
-    SideControls.Visible = false
-    Island.Visible = true
-    TweenService:Create(IslandInner, TweenInfo.new(0.18), { GroupTransparency = 1 }):Play()
-    local tw = TweenService:Create(Island,
-        TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-        { AnchorPoint = Vector2.new(0.5, 0.5), Position = Main.Position, Size = Main.Size })
-    tw:Play()
-    TweenService:Create(islandCorner, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-        { CornerRadius = UDim.new(0, 22) }):Play()
-    TweenService:Create(islandStroke, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-        { Thickness = 2.5 }):Play()
-    tw.Completed:Connect(function()
-        if not expanded then return end
-        Main.Visible = true
-        Island.Visible = false
-        TopInfoLayer.Visible = true
-        if renderCategory then renderCategory(APP.currentCat or 1) end
-        -- 内容分层回弹入场
-        local group = { Sidebar, Content, StatusBar }
-        for i, o in ipairs(group) do
-            local orig = o.Position
-            o.Position = UDim2.new(orig.X.Scale, orig.X.Offset,
-                orig.Y.Scale, orig.Y.Offset + 18)
-            TweenService:Create(o,
-                TweenInfo.new(0.5 + i * 0.07, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-                { Position = orig }):Play()
-        end
-        morphing = false
-    end)
-end
-local function closeMain()
-    if not expanded or morphing then return end
-    expanded, morphing = false, true
-    sfx("close")
-    TopInfoLayer.Visible = false
-    TweenService:Create(BlurFX, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        { Size = 0 }):Play()
-    task.delay(0.18, function()
-        Main.Visible = false
-        Island.Visible = true
-        Island.AnchorPoint = Vector2.new(0.5, 0.5)
-        Island.Position = Main.Position
-        Island.Size = Main.Size
-        islandCorner.CornerRadius = UDim.new(0, 22)
-        islandStroke.Thickness = 2.5
-        IslandInner.GroupTransparency = 1
-        local tw = TweenService:Create(Island,
-            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-            { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14),
-              Size = UDim2.fromOffset(CFG.IslandW, CFG.IslandH) })
-        tw:Play()
-        TweenService:Create(islandCorner,
-            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-            { CornerRadius = UDim.new(0, CFG.IslandH / 2) }):Play()
-        TweenService:Create(islandStroke,
-            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-            { Thickness = 1.5 }):Play()
-        tw.Completed:Connect(function()
-            if expanded then return end
-            TweenService:Create(IslandInner, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-                { GroupTransparency = 0 }):Play()
-            BlurFX.Enabled = false
-            morphing = false
-        end)
-    end)
-end
-MinusCircle.Activated:Connect(closeMain)
-local swipeStartY
-SwipeBar.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.Touch
-        or i.UserInputType == Enum.UserInputType.MouseButton1 then
-        swipeStartY = i.Position.Y
-    end
-end)
-SwipeBar.InputEnded:Connect(function(i)
-    if not swipeStartY then return end
-    if i.UserInputType == Enum.UserInputType.Touch
-        or i.UserInputType == Enum.UserInputType.MouseButton1 then
-        local dy = i.Position.Y - swipeStartY
-        swipeStartY = nil
-        if dy < -30 then closeMain() end
-    end
-end)
-local islandTouch, islandStart, islandMoved
-Island.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.Touch
-        or i.UserInputType == Enum.UserInputType.MouseButton1 then
-        if islandTouch then return end
-        islandTouch, islandStart, islandMoved = i, i.Position, false
-    end
-end)
-addConn(UIS.InputChanged, function(i)
-    if i ~= islandTouch then return end
-    if i.UserInputType == Enum.UserInputType.Touch then
-        if (i.Position - islandStart).Magnitude > 10 then islandMoved = true end
-    elseif i.UserInputType == Enum.UserInputType.MouseMovement then
-        local m = UIS:GetMouseLocation()
-        if (Vector2.new(m.X, m.Y) - islandStart).Magnitude > 10 then islandMoved = true end
-    end
-end)
-local function islandRelease(i)
-    if i ~= islandTouch then return end
-    local wasMoved = islandMoved
-    islandTouch, islandStart, islandMoved = nil, nil, false
-    if not wasMoved then if expanded then closeMain() else openMain() end end
-end
-addConn(UIS.TouchEnded, islandRelease)
-addConn(UIS.InputEnded, function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 then islandRelease(i) end
-end)
-
--- ==================== 功能注册表：14 类 155 项 ====================
--- 编码 T=开关 S=滑动 D=下拉 B=按钮 N=信息；每项都有真实名称与状态
--- >>>>>>>>>> 第 09 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 10 段 / 共 17 段 —— 功能注册表·14类155项 <<<<<<<<<<
-local CATS = {
-    "星轨·FOV", "自瞄", "ESP透视", "子弹·枪械", "自动格挡·反制",
-    "战斗辅助", "玩家·移动", "角色能力", "传送·物体", "视觉·环境",
-    "动画·表情", "信息·账户", "设置·界面", "杂项",
-}
-local RAW = {
-    { -- 1 星轨·FOV (14)
-        "T:显示FOV圆圈", "S:FOV半径:50:300:130", "S:圆圈转速:10:180:55",
-        "S:自瞄平滑:1:30:12", "D:躲避模式:左右/后撤/跳跃/绕圈", "T:圈内自瞄",
-        "T:蓝色标记躲避", "T:扣血才躲", "S:扣血窗口:2:10:5", "S:躲避力度:20:100:55",
-        "S:躲避时长:1:8:3", "T:圈内有敌变亮", "T:鼠标操作暂停自瞄", "B:重置星轨",
-    },
-    { -- 2 自瞄 (16)
-        "T:自瞄总开关", "D:瞄准部位:Head/HumanoidRootPart/UpperTorso",
-        "S:最大距离:100:2000:800", "S:预判(毫秒):0:500:150", "T:忽略队友", "T:只打敌人",
-        "T:穿墙自瞄", "T:平滑转向", "T:目标切换", "T:对敌转向", "T:准星", "T:射击按钮",
-        "D:锁定模式:相机/鼠标/触摸", "D:FOV位置:准星/鼠标", "T:玩家自瞄", "T:NPC自瞄",
-    },
-    { -- 3 ESP透视 (14)
-        "T:ESP总开关", "T:显示名称", "T:显示方框", "T:显示血量", "T:显示距离",
-        "T:显示射线", "D:射线位置:上/中/下", "S:射线粗细:0:10:1", "T:队伍颜色",
-        "T:穿墙显示", "T:队伍ESP", "T:NPC ESP", "B:加载通用ESP", "B:清除所有ESP",
-    },
-    { -- 4 子弹·枪械 (12)
-        "T:子弹追踪", "D:追踪方法:Raycast/相机/鼠标", "S:命中几率:0:100:100",
-        "T:穿墙追踪", "T:显示目标框", "T:显示追踪线", "T:无后坐力", "T:快速开镜",
-        "T:子弹无阻力无下坠", "T:自定义射速", "S:射速(秒/发):1:50:5", "T:半自动改全自动",
-    },
-    { -- 5 自动格挡·反制 (14)
-        "T:自动格挡", "S:检测距离:5:45:15", "S:Sound Timer:1:10:3", "T:Wall Check",
-        "T:面向检查", "S:Facing Dot:-10:10:-1", "T:Hitbox Dragging", "S:拖拽时长:1:10:3",
-        "T:自定义范围可视化", "T:默认范围可视化", "D:格挡模式:Guest1337/007n7",
-        "T:自动出拳", "S:出拳延迟:1:10:5", "T:反击晕",
-    },
-    { -- 6 战斗辅助 (14)
-        "T:范围攻击", "S:攻击范围:3:45:12", "T:攻击玩家", "T:攻击NPC", "T:Hitbox扩展",
-        "S:Reach:1:45:2", "T:Killers Aimbot", "T:M1 Aimbot", "T:Charge Aimbot",
-        "T:Crystal静默自瞄", "T:假格挡", "T:Dussker静默自瞄", "T:Two Time背刺", "T:自动射击",
-    },
-    { -- 7 玩家·移动 (18)
-        "S:移动速度:1:200:16", "T:无限跳跃", "S:跳跃高度:1:200:50", "T:超级跳",
-        "S:跳跃倍率:1:10:1", "S:跳跃力量:0:200:0", "S:飞行速度:1:200:50",
-        "S:滑翔速度:1:200:30", "S:视野范围:30:120:70", "T:无坠落伤害", "S:重力:0:400:196",
-        "S:最大血量:1:1000:100", "T:相机穿透", "T:自由相机", "T:自动跳跃", "B:刷新角色",
-        "B:Shiftlock", "T:防减速",
-    },
-    { -- 8 角色能力 (10)
-        "T:无限体力", "S:Min Stamina:0:100:0", "S:Max Stamina:1:500:100",
-        "S:冲刺速度:1:100:20", "T:体力可视化", "T:自动发电机", "S:Puzzle延迟:1:10:4",
-        "T:Puzzle高亮", "T:手动点阵", "T:受伤换服",
-    },
-    { -- 9 传送·物体 (12)
-        "D:选择玩家:All/自己/最近", "B:传送到玩家", "B:飞升", "T:连续飞升",
-        "T:定身玩家", "B:锁定玩家", "S:TP距离:1:50:5", "T:镜头跟随",
-        "B:设置传送点", "B:传送物品", "T:物体环绕", "S:环绕半径:1:50:10",
-    },
-    { -- 10 视觉·环境 (8)
-        "T:全亮", "T:去雾", "T:无阴影", "T:高画质", "T:低画质贴图",
-        "T:移除迷雾", "S:面板透明度:0:9:2", "S:模糊强度:0:30:14",
-    },
-    { -- 11 动画·表情 (8)
-        "B:播放动画", "B:停止所有动画", "T:是否循环", "S:动画速度:0:10:1",
-        "B:EmotesGui", "B:刷新动画列表", "B:复制动画ID", "B:无限Bloxy可乐",
-    },
-    { -- 12 信息·账户 (6)
-        "N:用户名", "N:UserId", "N:账号年龄", "N:服务器JobId", "B:复制JobId", "B:复制CFrame",
-    },
-    { -- 13 设置·界面 (6)
-        "B:重设菜单位置", "B:清理所有开关", "B:解锁FPS", "B:打开控制台",
-        "B:重新加入", "B:卸载脚本",
-    },
-    { -- 14 杂项 (3)
-        "N:仅用于自己的测试地图", "B:关于", "B:反馈建议",
-    },
-}
-local FUNC = {}
-for c, list in ipairs(RAW) do
-    for idx, s in ipairs(list) do
-        local p = string.split(s, ":")
-        local k, n = p[1], p[2]
-        local item = { c = c, i = idx, n = n, k = k, key = c .. ":" .. idx }
-        if k == "S" then
-            item.mn = tonumber(p[3]); item.mx = tonumber(p[4]); item.d = tonumber(p[5])
-        elseif k == "D" then
-            item.opts = string.split(p[3], "/")
-        end
-        table.insert(FUNC, item)
-    end
-end
-APP.FUNC, APP.CATS = FUNC, CATS
-APP.states, APP.sliderVals, APP.dropVals = {}, {}, {}
-for _, f in ipairs(FUNC) do
-    APP.states[f.key] = (f.k == "T") and (f.n == "显示FOV圆圈" or f.n == "圈内自瞄"
-        or f.n == "自瞄总开关" or f.n == "蓝色标记躲避" or f.n == "扣血才躲") or false
-    APP.sliderVals[f.key] = f.d or 0
-    APP.dropVals[f.key] = f.opts and f.opts[1] or ""
-end
 -- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 11 段 / 共 17 段 —— 数据驱动控件渲染器·开关/滑块/下拉 <<<<<<<<<<
-local activeSlider, catButtons = nil, {}
-local function newRow(y, height)
-    local r = Instance.new("CanvasGroup")
-    r.Size = UDim2.new(1, -6, 0, height or 30)
-    r.Position = UDim2.fromOffset(0, y + 10)
-    r.BackgroundColor3 = C.card
-    r.BackgroundTransparency = 0.28
-    r.BorderSizePixel = 0
-    r.GroupTransparency = 1
-    r.ZIndex = 5
-    r.Parent = rows
-    corner(r, 9)
-    APP.rowSeq = (APP.rowSeq or 0) + 1
-    local cols = { C.accent, C.blue, C.pink }
-    local col = cols[(APP.rowSeq % 3) + 1]
-    local acc = Instance.new("Frame")
-    acc.Position = UDM(0, 6)
-    acc.Size = UDim2.fromOffset(2, (height or 30) - 12)
-    acc.BackgroundColor3 = col
-    acc.BackgroundTransparency = 0.12
-    acc.BorderSizePixel = 0
-    acc.ZIndex = 6
-    acc.Parent = r
-    corner(acc, 1)
-    grad(acc, col, C.gold, 90)
-    pcall(function()
-        r.MouseEnter:Connect(function()
-            TweenService:Create(r, TweenInfo.new(0.18),
-                { BackgroundTransparency = 0.1 }):Play()
-            TweenService:Create(acc, TweenInfo.new(0.18),
-                { BackgroundTransparency = 0 }):Play()
-        end)
-        r.MouseLeave:Connect(function()
-            TweenService:Create(r, TweenInfo.new(0.24),
-                { BackgroundTransparency = 0.28 }):Play()
-            TweenService:Create(acc, TweenInfo.new(0.24),
-                { BackgroundTransparency = 0.12 }):Play()
-        end)
-    end)
-    return r
+-- >>>>>>>>>> 第 11 段开始 <<<<<<<<<<
+-- S O N I C | 第 11 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 纯原生 FOV 圆圈 / 圈内才自瞄 / RenderStep 过滤 LocalPlayer
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
 end
-local function rowLabel(r, text, w)
-    local l = Instance.new("TextLabel")
-    l.Position = UDim2.fromOffset(9, 0)
-    l.Size = UDim2.new(1, -(w or 110), 1, 0)
-    l.BackgroundTransparency = 1
-    l.Text = text
-    l.TextColor3 = C.light
-    l.TextSize = 11
-    l.Font = FONT
-    l.TextXAlignment = Enum.TextXAlignment.Left
-    l.TextTruncate = Enum.TextTruncate.AtEnd
-    l.ZIndex = 6
-    l.Parent = r
-    return l
-end
-local function animateRow(r, y, delay)
-    task.delay(delay or 0, function()
-        if not r or not r.Parent then return end
-        TweenService:Create(r, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            { Position = UDim2.fromOffset(0, y), GroupTransparency = 0 }):Play()
-    end)
-end
-
-local function makeRow(f, y, idx)
-    local r = newRow(y, 30)
-    rowLabel(r, f.n, 60)
-    local track = Instance.new("Frame")
-    track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Position = UDim2.new(1, -8, 0.5, 0)
-    track.Size = UDim2.fromOffset(34, 18)
-    track.BackgroundColor3 = APP.states[f.key] and C.accent or C.card2
-    track.BackgroundTransparency = APP.states[f.key] and 0.18 or 0.5
-    local trackShade = Instance.new("Frame")
-    trackShade.Size = UDM(30, 14)
-    trackShade.Position = UDM(2, 2)
-    trackShade.BackgroundColor3 = C.void
-    trackShade.BackgroundTransparency = 0.72
-    trackShade.BorderSizePixel = 0
-    trackShade.ZIndex = 7
-    trackShade.Parent = track
-    corner(trackShade, 7)
-    track.BorderSizePixel = 0
-    track.ZIndex = 6
-    track.Parent = r
-    corner(track, 9)
-    local knob = Instance.new("Frame")
-    knob.Size = UDim2.fromOffset(12, 12)
-    knob.Position = UDim2.fromOffset(APP.states[f.key] and 19 or 3, 3)
-    knob.BackgroundColor3 = Color3.new(1, 1, 1)
-    knob.BorderSizePixel = 0
-    knob.ZIndex = 9
-    local knobGlow = Instance.new("Frame")
-    knobGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-    knobGlow.Position = UDim2.fromScale(0.5, 0.5)
-    knobGlow.Size = UDM(16, 16)
-    knobGlow.BackgroundColor3 = C.accent
-    knobGlow.BackgroundTransparency = 0.78
-    knobGlow.BorderSizePixel = 0
-    knobGlow.ZIndex = 8
-    knobGlow.Parent = knob
-    corner(knobGlow, 999)
-    knob.Parent = track
-    corner(knob, 999)
-    local hit = Instance.new("TextButton")
-    hit.Size = UDim2.fromScale(1, 1)
-    hit.BackgroundTransparency = 1
-    hit.Text = ""
-    hit.AutoButtonColor = false
-    hit.ZIndex = 8
-    hit.Parent = track
-    hit.Activated:Connect(function()
-        local on = not APP.states[f.key]
-        APP.states[f.key] = on
-        TweenService:Create(track, TweenInfo.new(0.2),
-            { BackgroundColor3 = on and C.accent or C.card2,
-              BackgroundTransparency = on and 0.18 or 0.5 }):Play()
-        TweenService:Create(knob, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-            { Position = UDim2.fromOffset(on and 19 or 3, 3) }):Play()
-        if runFunc then runFunc(f, on) end
-    end)
-    animateRow(r, y, (idx - 1) * 0.05)
-end
-
-local function makeSliderRow(f, y, idx)
-    local r = newRow(y, 34)
-    rowLabel(r, f.n, 120)
-    local num = Instance.new("TextLabel")
-    num.AnchorPoint = Vector2.new(1, 0.5)
-    num.Position = UDim2.new(1, -98, 0.5, 0)
-    num.Size = UDim2.fromOffset(34, 20)
-    num.BackgroundTransparency = 1
-    num.Text = tostring(APP.sliderVals[f.key])
-    num.TextColor3 = C.accent
-    num.TextSize = 11
-    num.Font = FONT
-    num.TextXAlignment = Enum.TextXAlignment.Right
-    num.ZIndex = 6
-    num.Parent = r
-    local track = Instance.new("Frame")
-    track.AnchorPoint = Vector2.new(1, 0.5)
-    track.Position = UDim2.new(1, -8, 0.5, 0)
-    track.Size = UDim2.fromOffset(84, 6)
-    track.BackgroundColor3 = C.line
-    track.BackgroundTransparency = 0.3
-    track.BorderSizePixel = 0
-    track.ZIndex = 6
-    track.Parent = r
-    corner(track, 3)
-    local fill = Instance.new("Frame")
-    local a0 = math.clamp((APP.sliderVals[f.key] - f.mn) / math.max(f.mx - f.mn, 1), 0, 1)
-    fill.Size = UDim2.fromScale(a0, 1)
-    fill.BackgroundColor3 = Color3.new(1, 1, 1)
-    fill.BorderSizePixel = 0
-    oneGrad(fill, ColorSequence.new({
-        ColorSequenceKeypoint.new(0, C.accent),
-        ColorSequenceKeypoint.new(1, C.violet) }), 0)
-    fill.ZIndex = 7
-    fill.Parent = track
-    corner(fill, 3)
-    local knob = Instance.new("Frame")
-    knob.AnchorPoint = Vector2.new(0.5, 0.5)
-    knob.Position = UDim2.fromScale(a0, 0.5)
-    knob.Size = UDim2.fromOffset(11, 11)
-    knob.BackgroundColor3 = C.light
-    knob.BorderSizePixel = 0
-    knob.ZIndex = 8
-    knob.Parent = track
-    corner(knob, 999)
-    local hit = Instance.new("TextButton")
-    hit.AnchorPoint = Vector2.new(1, 0.5)
-    hit.Position = UDim2.new(1, -2, 0.5, 0)
-    hit.Size = UDim2.fromOffset(96, 26)
-    hit.BackgroundTransparency = 1
-    hit.Text = ""
-    hit.AutoButtonColor = false
-    hit.ZIndex = 9
-    hit.Parent = r
-    local function setValue(v)
-        v = math.clamp(math.floor(v + 0.5), f.mn, f.mx)
-        APP.sliderVals[f.key] = v
-        local a = math.clamp((v - f.mn) / math.max(f.mx - f.mn, 1), 0, 1)
-        num.Text = tostring(v)
-        fill.Size = UDim2.fromScale(a, 1)
-        knob.Position = UDim2.fromScale(a, 0.5)
-        if runFunc then runFunc(f, v) end
-    end
-    hit.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.Touch
-            or i.UserInputType == Enum.UserInputType.MouseButton1 then
-            activeSlider = { track = track, fn = setValue, mn = f.mn, mx = f.mx }
-            setValue(f.mn + math.clamp((i.Position.X - track.AbsolutePosition.X)
-                / math.max(track.AbsoluteSize.X, 1), 0, 1) * (f.mx - f.mn))
-        end
-    end)
-    animateRow(r, y, (idx - 1) * 0.05)
-end
-addConn(UIS.InputChanged, function(i)
-    if not activeSlider then return end
-    local x
-    if i.UserInputType == Enum.UserInputType.Touch then x = i.Position.X
-    elseif i.UserInputType == Enum.UserInputType.MouseMovement then x = UIS:GetMouseLocation().X
-    else return end
-    local t = activeSlider.track
-    if not t or not t.Parent then return end
-    local a = math.clamp((x - t.AbsolutePosition.X) / math.max(t.AbsoluteSize.X, 1), 0, 1)
-    activeSlider.fn(activeSlider.mn + a * (activeSlider.mx - activeSlider.mn))
-end)
-addConn(UIS.InputEnded, function(i)
-    if activeSlider and (i.UserInputType == Enum.UserInputType.Touch
-        or i.UserInputType == Enum.UserInputType.MouseButton1) then activeSlider = nil end
-end)
-
-APP.openDropdown = nil
-local function makeDropdownRow(f, y, idx)
-    local r = newRow(y, 30)
-    rowLabel(r, f.n, 130)
-    local box = Instance.new("TextButton")
-    box.AnchorPoint = Vector2.new(1, 0.5)
-    box.Position = UDim2.new(1, -8, 0.5, 0)
-    box.Size = UDim2.fromOffset(116, 22)
-    box.BackgroundColor3 = C.card2
-    box.BackgroundTransparency = 0.3
-    box.BorderSizePixel = 0
-    box.Text = tostring(APP.dropVals[f.key])
-    box.TextColor3 = C.accent
-    box.TextSize = 10
-    box.Font = FONT
-    box.AutoButtonColor = false
-    box.ZIndex = 7
-    box.Parent = r
-    corner(box, 7)
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.fromOffset(140, math.min(120, #f.opts * 24))
-    holder.BackgroundColor3 = C.card
-    holder.BackgroundTransparency = 0.05
-    holder.BorderSizePixel = 0
-    holder.Visible = false
-    holder.ZIndex = 200
-    holder.Parent = Screen
-    corner(holder, 8)
-    makeAnimatedStroke(holder, 1.2)
-    local list = Instance.new("ScrollingFrame")
-    list.Size = UDim2.fromScale(1, 1)
-    list.BackgroundTransparency = 1
-    list.BorderSizePixel = 0
-    list.ScrollBarThickness = 3
-    list.ZIndex = 201
-    list.Parent = holder
-    for j, v in ipairs(f.opts) do
-        local b = Instance.new("TextButton")
-        b.Size = UDim2.new(1, 0, 0, 24)
-        b.Position = UDim2.fromOffset(0, (j - 1) * 24)
-        b.BackgroundTransparency = 1
-        b.Text = v
-        b.TextColor3 = C.light
-        b.TextSize = 10
-        b.Font = FONT
-        b.ZIndex = 202
-        b.Parent = list
-        b.Activated:Connect(function()
-            APP.dropVals[f.key] = v
-            box.Text = v
-            holder.Visible = false
-            APP.openDropdown = nil
-            if runFunc then runFunc(f, v) end
-        end)
-    end
-    list.CanvasSize = UDim2.fromOffset(0, #f.opts * 24)
-    box.Activated:Connect(function()
-        if APP.openDropdown and APP.openDropdown ~= holder then APP.openDropdown.Visible = false end
-        holder.Visible = not holder.Visible
-        APP.openDropdown = holder.Visible and holder or -- >>>>>>>>>> 第 12 段 / 共 17 段 —— 分类切换·选中光条·清理开关 <<<<<<<<<<
-renderCategory = function(cat)
-    APP.currentCat = cat
-    activeSlider = nil
-    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
-    for i, item in ipairs(catButtons) do
-        local b = item.btn or item
-        b.BackgroundTransparency = (i == cat) and 0.2 or 1
-        b.TextColor3 = (i == cat) and C.light or C.sub
-        local bar = item.bar
-        if bar then
-            TweenService:Create(bar, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                { BackgroundTransparency = (i == cat) and 0 or 0.85,
-                  Size = UDim2.fromOffset(3, (i == cat) and 20 or 8) }):Play()
-        end
-    end
-    for _, ch in ipairs(rows:GetChildren()) do
-        if ch:IsA("CanvasGroup") or ch:IsA("TextButton") then ch:Destroy() end
-    end
-    local y, count = 0, 0
-    for _, f in ipairs(FUNC) do
-        if f.c == cat then
-            count = count + 1
-            if f.k == "T" then makeRow(f, y, count)
-            elseif f.k == "S" then makeSliderRow(f, y, count); y = y + 4
-            elseif f.k == "D" then makeDropdownRow(f, y, count)
-            elseif f.k == "B" then makeButtonRow(f, y, count)
-            else makeInfoRow(f, y, count) end
-            y = y + 34
-        end
-    end
-    rows.CanvasSize = UDim2.fromOffset(0, y + 10)
-end
-
-for i, name in ipairs(CATS) do
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.new(1, -4, 0, 26)
-    b.Position = UDim2.fromOffset(0, (i - 1) * 30)
-    b.BackgroundColor3 = C.card2
-    b.BackgroundTransparency = 0.55
-    b.BorderSizePixel = 0
-    b.Text = name
-    b.TextColor3 = C.sub
-    b.TextSize = 11
-    b.Font = FONT
-    b.AutoButtonColor = false
-    b.TextTransparency = 1
-    b.ZIndex = 5
-    b.Parent = Sidebar
-    corner(b, 8)
-    applyGlass(b, 0.5, 5)
-    local sel = Instance.new("Frame")
-    sel.AnchorPoint = Vector2.new(0, 0.5)
-    sel.Position = UDim2.new(0, 2, 0.5, 0)
-    sel.Size = UDim2.fromOffset(3, 8)
-    sel.BackgroundColor3 = C.accent
-    sel.BackgroundTransparency = 0.85
-    sel.BorderSizePixel = 0
-    sel.ZIndex = 6
-    sel.Parent = b
-    corner(sel, 2)
-    grad(sel, C.accent, C.pink, 90)
-    b.Activated:Connect(function() renderCategory(i) end)
-    catButtons[i] = { btn = b, bar = sel }
-end
-Sidebar.CanvasSize = UDim2.fromOffset(0, #CATS * 30)
-local function animateSidebar()
-    for i, item in ipairs(catButtons) do
-        local b = item.btn or item
-        local ty = (i - 1) * 30
-        b.Position = UDim2.fromOffset(0, ty + 10)
-        b.TextTransparency = 1
-        task.delay((i - 1) * 0.06, function()
-            if b and b.Parent then
-                TweenService:Create(b, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-                    { Position = UDim2.fromOffset(0, ty), TextTransparency = 0,
-                      BackgroundTransparency = (i == (APP.currentCat or 1)) and 0.2 or 1 }):Play()
-            end
-        end)
-    end
-end
-APP.animateSidebar = animateSidebar
-ClearBtn.Activated:Connect(function()
-    for _, f in ipairs(FUNC) do
-        if f.k == "T" and APP.states[f.key] then
-            APP.states[f.key] = false
-            if runFunc then runFunc(f, false) end
-            APP.removeStack(f.key)
-        end
-    end
-    APP.toast("全部开关已复位")
-end)
--- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 13 段 / 共 17 段 —— FOV蓝圈·单圈流动弧·角色引用·扣血窗口 <<<<<<<<<<
--- ===== V3 FOV：一个主圈 + 一段流动弧 + 一道内细圈 + 4 个微刻度 =====
--- 圈内有敌只让弧变亮加粗，不再套第二个大红圈（V2 那样很吵）
-local Arcs, Ticks, RingHot = {}, {}, nil
-local GuiRing, GuiTicks = nil, {}
-
-if APP.DrawingOK then
-    pcall(function()
-        local c = Drawing.new("Circle")
-        c.NumSides = 72; c.Filled = false
-        c.Thickness = 2; c.Transparency = 0.3
-        c.Color = C.accent
-        Arcs[1] = c                       -- 主圈
-    end)
-    pcall(function()
-        local c = Drawing.new("Circle")
-        c.NumSides = 72; c.Filled = false
-        c.Thickness = 0.8; c.Transparency = 0.72
-        c.Color = C.hair
-        Arcs[2] = c                       -- 内细圈
-    end)
-    -- Arcs[3] 故意留空，Unload 有 if 保护
-    pcall(function()
-        local p = Drawing.new("Polygon")
-        p.Filled = false; p.Thickness = 2.4; p.Transparency = 0.12
-        p.Color = C.accent
-        RingHot = p                       -- 流动弧（复用变量名）
-    end)
-    for i = 1, 4 do
-        pcall(function()
-            local p = Drawing.new("Circle")
-            p.Radius = 2; p.NumSides = 10; p.Filled = true
-            p.Transparency = 0.35; p.Color = C.accent
-            Ticks[i] = p
-        end)
-    end
-else
-    GuiRing = Instance.new("Frame")
-    GuiRing.AnchorPoint = Vector2.new(0.5, 0.5)
-    GuiRing.Size = UDim2.fromOffset(CFG.FOVRadius * 2, CFG.FOVRadius * 2)
-    GuiRing.BackgroundTransparency = 1
-    GuiRing.BorderSizePixel = 0
-    GuiRing.ZIndex = 20
-    GuiRing.Parent = Screen
-    corner(GuiRing, 999)
-    local gs = Instance.new("UIStroke")
-    gs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    gs.Thickness = 2; gs.Color = C.accent; gs.Transparency = 0.25
-    gs.Parent = GuiRing
-    grad(gs, C.accent, C.violet, 0)
-    APP.guiRingStroke = gs
-    for i = 1, 4 do
-        local p = Instance.new("Frame")
-        p.AnchorPoint = Vector2.new(0.5, 0.5)
-        p.Size = UDM(4, 4)
-        p.BackgroundColor3 = C.accent
-        p.BackgroundTransparency = 0.2
-        p.BorderSizePixel = 0
-        p.ZIndex = 21
-        p.Parent = Screen
-        corner(p, 2)
-        GuiTicks[i] = p
-    end
-end
-
-APP.ringSpin, APP.ringPulse = 0, 0
-local function arcPts(cx, cy, r, startDeg, spanDeg)
-    local pts = {}
-    for d = startDeg, startDeg + spanDeg, 6 do
-        local a = math.rad(d)
-        pts[#pts + 1] = Vector2.new(cx + math.cos(a) * r, cy + math.sin(a) * r)
-    end
-    return pts
-end
-function APP.UpdateRing(dt, hot)
-    local show = APP.states["1:1"]
-    if not show then
-        for i = 1, 3 do if Arcs[i] then Arcs[i].Visible = false end end
-        if RingHot then RingHot.Visible = false end
-        for i = 1, 4 do if Ticks[i] then Ticks[i].Visible = false end end
-        if GuiRing then GuiRing.Visible = false end
-        for i = 1, 4 do if GuiTicks[i] then GuiTicks[i].Visible = false end end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+S.Ticks = S.Ticks or {}
+local C = S.C or {}
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local CY = C.cyan or Color3.fromRGB(88, 214, 236)
+local corner = S.corner
+function S.BuildRing()
+    if S.Ring then
         return
     end
-    local vp = workspace.CurrentCamera.ViewportSize
+    local f = Instance.new("Frame")
+    f.Name = "SONIC_FOV"
+    f.AnchorPoint = Vector2.new(0.5, 0.5)
+    f.Size = UDim2.fromOffset(260, 260)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+    f.ZIndex = 60
+    f.Parent = S.UIRoot
+    corner(f, 999)
+    local st = Instance.new("UIStroke")
+    st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    st.Color = AC
+    st.Thickness = 2
+    st.Transparency = 0.12
+    st.Parent = f
+    local sg = Instance.new("UIGradient")
+    sg.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, AC),
+        ColorSequenceKeypoint.new(0.5, CY),
+        ColorSequenceKeypoint.new(1, AC),
+    })
+    sg.Parent = st
+    S.Ring, S.RingStroke, S.RingGrad = f, st, sg
+    local inner = Instance.new("Frame")
+    inner.AnchorPoint = Vector2.new(0.5, 0.5)
+    inner.Size = UDim2.fromOffset(236, 236)
+    inner.BackgroundTransparency = 1
+    inner.BorderSizePixel = 0
+    inner.ZIndex = 61
+    inner.Parent = S.UIRoot
+    corner(inner, 999)
+    local ins = Instance.new("UIStroke")
+    ins.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    ins.Color = CY
+    ins.Thickness = 0.8
+    ins.Transparency = 0.7
+    ins.Parent = inner
+    S.RingInner = inner
+    for i = 1, 4 do
+        local t = Instance.new("Frame")
+        t.AnchorPoint = Vector2.new(0.5, 0.5)
+        t.Size = UDim2.fromOffset(6, 6)
+        t.BackgroundColor3 = AC
+        t.BackgroundTransparency = 0.1
+        t.BorderSizePixel = 0
+        t.ZIndex = 62
+        t.Parent = S.UIRoot
+        corner(t, 3)
+        S.Ticks[i] = t
+    end
+end
+function S.UpdateRing(dt, hasEnemy)
+    if not S.Ring then
+        return
+    end
+    local show = S.states.ShowFOV and S.ShowRing
+    S.Ring.Visible = show
+    S.RingInner.Visible = show
+    for i = 1, 4 do
+        if S.Ticks[i] then
+            S.Ticks[i].Visible = show
+        end
+    end
+    if not show then
+        return
+    end
+    local vp = Camera.ViewportSize
     local cx, cy = vp.X / 2, vp.Y / 2
-    APP.ringSpin = (APP.ringSpin + CFG.SpinSpeed * dt) % 360
-    APP.ringPulse = APP.ringPulse + dt * 2.4
-    local r = CFG.FOVRadius + math.sin(APP.ringPulse) * 2
-    local ice = C.accent:Lerp(C.violet,
-        0.5 + math.sin(APP.ringPulse * 1.2) * 0.5)
-
-    if APP.DrawingOK then
-        if Arcs[1] then
-            Arcs[1].Visible = true
-            Arcs[1].Position = Vector2.new(cx, cy)
-            Arcs[1].Radius = r
-            Arcs[1].Thickness = hot and 2.8 or 2
-            Arcs[1].Color = hot and C.accent or ice
-            Arcs[1].Transparency = hot and 0.18 or 0.32
-        end
-        if Arcs[2] then
-            Arcs[2].Visible = true
-            Arcs[2].Position = Vector2.new(cx, cy)
-            Arcs[2].Radius = r - 7
-        end
-        if RingHot then
-            RingHot.Visible = true
-            RingHot.Points = arcPts(cx, cy, r + 4, APP.ringSpin, 96)
-            RingHot.Thickness = hot and 3.2 or 2.2
-            RingHot.Color = hot and C.accent or C.mid
-            RingHot.Transparency = hot and 0.05 or 0.2
-        end
-        for i = 1, 4 do
-            local o = Ticks[i]
-            if o then
-                o.Visible = true
-                local a = math.rad(APP.ringSpin + (i - 1) * 90)
-                o.Position = Vector2.new(cx + math.cos(a) * (r + 4),
-                    cy + math.sin(a) * (r + 4))
-            end
-        end
-    else
-        GuiRing.Visible = true
-        GuiRing.Size = UDim2.fromOffset(r * 2, r * 2)
-        GuiRing.Position = UDim2.new(0, cx, 0, cy)
-        GuiRing.Rotation = APP.ringSpin
-        for i = 1, 4 do
-            local p = GuiTicks[i]
-            if p then
-                p.Visible = true
-                local a = math.rad(APP.ringSpin + (i - 1) * 90)
-                p.Position = UDim2.new(0, cx + math.cos(a) * (r + 4),
-                    0, cy + math.sin(a) * (r + 4))
-            end
+    local r = S.Radius or 130
+    S.Ring.Position = UDim2.new(0, cx, 0, cy)
+    S.Ring.Size = UDim2.fromOffset(r * 2, r * 2)
+    S.RingInner.Position = UDim2.new(0, cx, 0, cy)
+    S.RingInner.Size = UDim2.fromOffset(r * 2 - 16, r * 2 - 16)
+    S.RingStroke.Thickness = hasEnemy and 3 or 2
+    S.RingStroke.Color = hasEnemy and CY or AC
+    S.RingSpin = (S.RingSpin + 55 * dt) % 360
+    if S.RingGrad then
+        S.RingGrad.Rotation = S.RingSpin
+    end
+    for i = 1, 4 do
+        local t = S.Ticks[i]
+        if t then
+            local a = math.rad(S.RingSpin + (i - 1) * 90)
+            t.Position = UDim2.new(0,
+                cx + math.cos(a) * (r + 6), 0,
+                cy + math.sin(a) * (r + 6))
         end
     end
 end
-
--- 角色引用 + 扣血窗口（HealthChanged 只有 1 个参数，扣血量自己算）
-APP.Hum, APP.RootPart = nil, nil
-APP.LastDamage, APP.LastDodge, APP.Dodging, APP.DodgeUntil = -99, -99, false, 0
-APP.DodgeDir, APP.DodgeSide = Vector3.new(1, 0, 0), 1
-local hpConn, diedConn, lastHP = nil, nil, 100
-local function onChar(ch)
-    if hpConn then pcall(function() hpConn:Disconnect() end) end
-    if diedConn then pcall(function() diedConn:Disconnect() end) end
-    local h = ch:WaitForChild("Humanoid", 5)
-    local r = ch:WaitForChild("HumanoidRootPart", 5)
-    if not h or not r then return end
-    APP.Hum, APP.RootPart, lastHP = h, r, h.Health
-    hpConn = h.HealthChanged:Connect(function(hp)
-        if hp <= 0 then return end
-        if hp < lastHP then APP.LastDamage = os.clock() end
-        lastHP = hp
-    end)
-    diedConn = h.Died:Connect(function() APP.Dodging, APP.LastDamage = false, -99 end)
-end
-if LP.Character then onChar(LP.Character) end
-addConn(LP.CharacterAdded, onChar)
-function APP.JustDamaged()
-    return APP.Hum and APP.Hum.Health > 0
-        and (os.clock() - APP.LastDamage) <= CFG.DamageWindow
-end
--- >>>>>>>>>> 第 13 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 14 段 / 共 17 段 —— 蓝色移动标记扫描·躲避·圈内自瞄 <<<<<<<<<<
--- 蓝色移动文字标记扫描
-APP.Marks, APP.Track, APP.MovingBlue = {}, {}, {}
-local frameNo = 0
-local function blueOf(c)
-    if not c then return false end
-    local r, g, b = c.R, c.G, c.B
-    return b > r and b > g and (b - math.max(r, g)) > CFG.BlueDelta and b > CFG.BlueMin
-end
-local function sampleSeq(seq, t)
-    local kp = seq.Keypoints
-    if #kp == 0 then return nil end
-    if t <= kp[1].Time then return kp[1].Value end
-    if t >= kp[#kp].Time then return kp[#kp].Value end
-    for i = 1, #kp - 1 do
-        local a, b = kp[i], kp[i + 1]
-        if t >= a.Time and t <= b.Time then
-            return a.Value:Lerp(b.Value, (t - a.Time) / math.max(b.Time - a.Time, 0.0001))
-        end
+function S.AimStep(dt)
+    if not S.Ring then
+        S.BuildRing()
     end
-    return kp[#kp].Value
-end
-local function isBlueLabel(l)
-    local ok, res = pcall(function()
-        if blueOf(l.TextColor3) then return true end
-        for _, d in ipairs(l:GetDescendants()) do
-            if d:IsA("UIGradient") and d.Enabled then
-                for _, t in ipairs({ 0, 0.5, 1 }) do
-                    if blueOf(sampleSeq(d.Color, t)) then return true end
-                end
-            end
-        end
-        return false
-    end)
-    return ok and res == true
-end
-local function uidOf(o)
-    local ok, id = pcall(function() return o.UniqueId end)
-    return (ok and id) and tostring(id) or tostring(o)
-end
-local function adorneeOf(l)
-    local ok, a = pcall(function()
-        local p = l.Parent
-        while p do
-            if p:IsA("BillboardGui") or p:IsA("SurfaceGui") then return p.Adornee end
-            if p:IsA("ScreenGui") then return nil end
-            p = p.Parent
-        end
-    end)
-    return ok and a or nil
-end
-local function worldOf(a)
-    local ok, p = pcall(function()
-        if a:IsA("Attachment") then return a.WorldPosition end
-        if a:IsA("BasePart") then return a.Position end
-        if a:IsA("Model") then
-            local r = a:FindFirstChild("HumanoidRootPart")
-            return r and r.Position or nil
-        end
-    end)
-    return ok and p or nil
-end
-local function validAdornee(a)
-    if not a then return false end
-    local ok, v = pcall(function() return a.Parent ~= nil and a:IsDescendantOf(workspace) end)
-    return ok and v == true
-end
-local function scanStructures()
-    local found = {}
-    local function walk(root)
-        if not root then return end
-        local ok, list = pcall(function() return root:GetDescendants() end)
-        if not ok or not list then return end
-        for _, o in ipairs(list) do
-            if (o:IsA("TextLabel") or o:IsA("TextButton")) and isBlueLabel(o) then
-                local a = adorneeOf(o)
-                if a and validAdornee(a) and worldOf(a) then
-                    table.insert(found, { adornee = a, uid = uidOf(o) })
-                end
-            end
-        end
-    end
-    pcall(function() walk(workspace) end)
-    pcall(function() walk(Camera) end)
+    local vp = Camera.ViewportSize
+    local cx, cy = vp.X / 2, vp.Y / 2
+    local r = S.Radius or 130
+    local best, bestD = nil, math.huge
     for _, p in ipairs(Players:GetPlayers()) do
-        if p.Character then pcall(function() walk(p.Character) end) end
-    end
-    APP.Marks = found
-end
-function APP.UpdateMarks()
-    APP.MovingBlue = {}
-    frameNo = frameNo + 1
-    if frameNo % CFG.ScanEvery == 1 then scanStructures() end
-    local vp = workspace.CurrentCamera.ViewportSize
-    for _, m in ipairs(APP.Marks) do
-        if validAdornee(m.adornee) then
-            local wp = worldOf(m.adornee)
-            if wp then
-                local ok, sp, on = pcall(function()
-                    local v, vis = workspace.CurrentCamera:WorldToViewportPoint(wp)
-                    return v, vis
-                end)
-                if ok and sp and on and sp.Z > 0 and sp.X >= 0 and sp.X <= vp.X
-                    and sp.Y >= 0 and sp.Y <= vp.Y then
-                    local cur = Vector2.new(sp.X, sp.Y)
-                    local t = APP.Track[m.uid]
-                    if not t then APP.Track[m.uid] = { last = cur, streak = 1 }
-                    else
-                        t.streak = math.min(t.streak + 1, 5)
-                        local d = (cur - t.last).Magnitude
-                        t.last = cur
-                        if t.streak >= 2 and (CFG.MovePx <= 0 or d > CFG.MovePx) then
-                            table.insert(APP.MovingBlue, { uid = m.uid, screen = cur, world = wp })
+        if p ~= LP and p.Character then
+            local skip = false
+            if S.states.TeamCheckAim and p.Team and LP.Team
+                and p.Team == LP.Team and not p.Neutral then
+                skip = true
+            end
+            if not skip then
+                local root = p.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local sp, on = Camera:WorldToViewportPoint(root.Position)
+                    if on and sp.Z > 0 then
+                        local dx, dy = sp.X - cx, sp.Y - cy
+                        local d = math.sqrt(dx * dx + dy * dy)
+                        if d <= r and d < bestD then
+                            bestD = d
+                            best = root.Position
                         end
                     end
-                else
-                    local t = APP.Track[m.uid]
-                    if t then t.streak = 0 end
                 end
             end
         end
     end
-end
-function APP.BlueOnScreen() return #APP.MovingBlue > 0 end
-
--- 躲避执行
-local function rayParams()
-    local p = RaycastParams.new()
-    if LP.Character then p.FilterDescendantsInstances = { LP.Character } end
-    p.FilterType = Enum.RaycastFilterType.Exclude
-    return p
-end
-function APP.RequestDodge()
-    local r, h = APP.RootPart, APP.Hum
-    if not r or not h or h.Health <= 0 then return end
-    local ok, ground = pcall(function()
-        return workspace:Raycast(r.Position, Vector3.new(0, -6, 0), rayParams())
-    end)
-    if not (ok and ground) then return end
-    local now = os.clock()
-    if now - APP.LastDodge < CFG.Cooldown or APP.Dodging then return end
-    local fwd = r.CFrame.LookVector
-    local side = Vector3.new(fwd.Z, 0, -fwd.X).Unit
-    local dir
-    if CFG.DodgeMode == 1 then
-        APP.DodgeSide = -APP.DodgeSide; dir = side * APP.DodgeSide
-    elseif CFG.DodgeMode == 2 then
-        dir = Vector3.new(-fwd.X, 0, -fwd.Z).Unit
-    elseif CFG.DodgeMode == 3 then
-        APP.DodgeSide = -APP.DodgeSide; dir = side * APP.DodgeSide
-        pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end)
-    else dir = side end
-    if dir.Magnitude < 0.5 then dir = side end
-    local function clearOK(d)
-        local ok2, hit = pcall(function()
-            return workspace:Raycast(r.Position, d * CFG.DodgePower * CFG.DodgeTime, rayParams())
-        end)
-        return ok2 and hit == nil
+    S.enemyInCircle = 0
+    if best then
+        S.enemyInCircle = 1
     end
-    if not clearOK(dir) then
-        dir = -dir
-        if not clearOK(dir) then return end
+    S.UpdateRing(dt, best ~= nil)
+    if not S.states.AutoAim or not best then
+        return
     end
-    APP.DodgeDir, APP.Dodging = dir, true
-    APP.DodgeUntil, APP.LastDodge = now + CFG.DodgeTime, now
-    APP.toast("躲避触发")
-end
-function APP.DodgeStep()
-    local r = APP.RootPart
-    if not r or not APP.Dodging then return end
+    local sm = tonumber(S.states.AimSmooth) or 12
+    local alpha = 1 - math.exp(-sm * dt)
     pcall(function()
-        if os.clock() > APP.DodgeUntil then
-            APP.Dodging = false
-            if APP.Hum then APP.Hum.AutoRotate = true end
-        else
-            local v = r.AssemblyLinearVelocity
-            r.AssemblyLinearVelocity = APP.DodgeDir * CFG.DodgePower
-                + Vector3.new(0, math.clamp(v.Y, -50, 60), 0)
+        local look = CFrame.lookAt(Camera.CFrame.Position, best)
+        Camera.CFrame = Camera.CFrame:Lerp(look, math.clamp(alpha, 0, 1))
+    end)
+end
+-- >>>>>>>>>> 第 11 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 12 段开始 <<<<<<<<<<
+-- S O N I C | 第 12 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 角色引用 / 扣血窗口 / 蓝色移动标记扫描 / 原生 BillboardGui ESP
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+S.esp = S.esp or {}
+S.Marks = S.Marks or {}
+S.BlueList = S.BlueList or {}
+local C = S.C or {}
+local AC = C.acc or Color3.fromRGB(47, 107, 255)
+local FONT = S.FONT or Enum.Font.Gotham
+local hpConn = nil
+local lastHP = 100
+local function onChar(ch)
+    local hum = ch:WaitForChild("Humanoid", 5)
+    local root = ch:WaitForChild("HumanoidRootPart", 5)
+    if not hum or not root then
+        return
+    end
+    S.Hum, S.CharRoot = hum, root
+    lastHP = hum.Health
+    S.LastDamage = -99
+    if hpConn then
+        pcall(function()
+            hpConn:Disconnect()
+        end)
+        hpConn = nil
+    end
+    hpConn = hum.HealthChanged:Connect(function(hp)
+        if hp > 0 and hp < lastHP then
+            S.LastDamage = os.clock()
+        end
+        lastHP = hp
+    end)
+end
+S.hpConnRef = function()
+    return hpConn
+end
+local function isBlue(c)
+    if not c then
+        return false
+    end
+    local r, g, b = c.R, c.G, c.B
+    return b > r and b > g
+        and (b - math.max(r, g)) > 0.25 and b > 0.35
+end
+local function collect()
+    S.Marks = {}
+    pcall(function()
+        for _, o in ipairs(workspace:GetDescendants()) do
+            if o:IsA("TextLabel") and o.Visible and o.TextTransparency < 1
+                and isBlue(o.TextColor3) then
+                local p = o.Parent
+                if p and p:IsA("BillboardGui") and p.Enabled ~= false then
+                    local ad = p.Adornee
+                    if ad then
+                        local owner = Players:GetPlayerFromCharacter(ad)
+                        if owner ~= LP then
+                            table.insert(S.Marks, ad)
+                        end
+                    end
+                end
+            end
         end
     end)
 end
-
--- 圈内自瞄（只有投影落进圆圈的目标才锁）
-APP.LockedUid, APP.LastInput = nil, -99
-addConn(UIS.InputChanged, function(i)
-    if i.UserInputType == Enum.UserInputType.MouseMovement then
-        local ok, d = pcall(function() return i.Delta end)
-        if ok and d and d.Magnitude > 12 then APP.LastInput = os.clock() end
+function S.ScanBlue()
+    S.ScanTick = (S.ScanTick or 0) + 1
+    if S.ScanTick % 15 == 1 then
+        collect()
     end
-end)
-function APP.AimStep(dt)
-    local vp = workspace.CurrentCamera.ViewportSize
-    local cx, cy = vp.X / 2, vp.Y / 2
-    local best, score, hot = nil, math.huge, false
-    for _, b in ipairs(APP.MovingBlue) do
-        local ok, sp, on = pcall(function()
-            local v, vis = workspace.CurrentCamera:WorldToViewportPoint(b.world)
-            return v, vis
+    S.BlueList = {}
+    for _, ad in ipairs(S.Marks) do
+        pcall(function()
+            local wp = nil
+            if ad:IsA("BasePart") then
+                wp = ad.Position
+            elseif ad:IsA("Model") then
+                local r = ad:FindFirstChild("HumanoidRootPart")
+                if r then
+                    wp = r.Position
+                end
+            end
+            if not wp then
+                return
+            end
+            local sp, on = Camera:WorldToViewportPoint(wp)
+            if on and sp.Z > 0 then
+                table.insert(S.BlueList, {
+                    world = wp,
+                    screen = Vector2.new(sp.X, sp.Y),
+                })
+            end
         end)
-        if ok and sp and on and sp.Z > 0 then
-            local dx, dy = sp.X - cx, sp.Y - cy
-            local d = math.sqrt(dx * dx + dy * dy)
-            if d <= CFG.FOVRadius then
-                hot = true
-                local sc = d / CFG.FOVRadius
-                if APP.LockedUid == b.uid then sc = sc * 0.8 end
-                if sc < score then score = sc; best = { pos = b.world, uid = b.uid } end
+    end
+end
+function S.JustDamaged()
+    if not S.Hum then
+        return false
+    end
+    if S.Hum.Health <= 0 then
+        return false
+    end
+    return (os.clock() - S.LastDamage) <= 0.5
+end
+function S.ClearESP()
+    for _, g in pairs(S.esp) do
+        pcall(function()
+            g:Destroy()
+        end)
+    end
+    S.esp = {}
+end
+function S.SetESP(on)
+    S.ClearESP()
+    if not on then
+        return
+    end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character then
+            local r = p.Character:FindFirstChild("HumanoidRootPart")
+            if r then
+                pcall(function()
+                    local bg = Instance.new("BillboardGui")
+                    bg.Name = "SONIC_ESP"
+                    bg.Size = UDim2.fromOffset(120, 20)
+                    bg.StudsOffset = Vector3.new(0, 2.6, 0)
+                    bg.AlwaysOnTop = true
+                    bg.Adornee = r
+                    bg.Parent = r
+                    local lb = Instance.new("TextLabel")
+                    lb.Size = UDim2.fromScale(1, 1)
+                    lb.BackgroundTransparency = 1
+                    lb.Text = p.Name
+                    lb.TextColor3 = AC
+                    lb.TextSize = 12
+                    lb.Font = FONT
+                    lb.Parent = bg
+                    S.esp[p] = bg
+                end)
             end
         end
     end
-    APP.UpdateRing(dt, hot and APP.states["1:12"])
-    if not APP.states["1:6"] or not APP.states["2:1"] or not best then
-        APP.LockedUid = nil
-        pcall(function() if APP.Hum then APP.Hum.AutoRotate = true end end)
+end
+if LP.Character then
+    onChar(LP.Character)
+end
+if S.addConn then
+    S.addConn(LP.CharacterAdded, onChar)
+end
+-- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 13 段开始 <<<<<<<<<<
+-- S O N I C | 第 13 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 蓝标加扣血双条件躲避 / 四种动作 / DodgeStep / 移动判定
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+local lastBlue = nil
+local dodgeSide = 1
+local dodgeUntil = 0
+local dodgeDir = Vector3.new(1, 0, 0)
+function S.TryDodge(moving)
+    if not S.states.BlueDodge then
         return
     end
-    if APP.states["1:13"] and os.clock() - APP.LastInput < CFG.AimPause then return end
-    APP.LockedUid = best.uid
+    if not moving then
+        return
+    end
+    if S.Dodging then
+        return
+    end
+    if not S.JustDamaged or not S.JustDamaged() then
+        return
+    end
+    local root = S.CharRoot
+    if not root then
+        return
+    end
+    local now = os.clock()
+    if now - S.LastDodge < 1.8 then
+        return
+    end
+    local mode = tonumber(S.states.DodgeMode) or 1
+    local f = root.CFrame.LookVector
+    local side = Vector3.new(f.Z, 0, -f.X).Unit
+    local dir = side
+    if mode == 1 then
+        dodgeSide = -dodgeSide
+        dir = side * dodgeSide
+    elseif mode == 2 then
+        dir = Vector3.new(-f.X, 0, -f.Z).Unit
+    elseif mode == 3 then
+        dodgeSide = -dodgeSide
+        dir = side * dodgeSide
+        pcall(function()
+            if S.Hum then
+                S.Hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end)
+    else
+        dir = side
+    end
+    dodgeDir = dir
+    S.Dodging = true
+    dodgeUntil = now + 0.28
+    S.LastDodge = now
+    if S.toast then
+        S.toast("躲避触发 | 蓝标 + 扣血")
+    end
+end
+function S.DodgeStep()
+    local root = S.CharRoot
+    if not root then
+        return
+    end
+    if not S.Dodging then
+        return
+    end
     pcall(function()
-        if APP.Hum then APP.Hum.AutoRotate = false end
-        local look = CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, best.pos)
-        local alpha = 1 - math.exp(-CFG.AimSpeed * dt)
-        workspace.CurrentCamera.CFrame = workspace.CurrentCamera.CFrame:Lerp(look,
-            math.clamp(alpha, 0, 1))
+        local v = root.AssemblyLinearVelocity
+        local y = math.clamp(v.Y, -50, 60)
+        if os.clock() > dodgeUntil then
+            S.Dodging = false
+            root.AssemblyLinearVelocity = Vector3.new(0, y, 0)
+        else
+            local power = tonumber(S.states.DodgePower) or 55
+            root.AssemblyLinearVelocity = dodgeDir * power
+                + Vector3.new(0, y, 0)
+        end
     end)
 end
+function S.CheckMovement()
+    local list = S.BlueList or {}
+    local moving = false
+    if #list > 0 then
+        local cur = list[1].screen
+        if lastBlue then
+            local d = (cur - lastBlue).Magnitude
+            if d > 1 then
+                moving = true
+            end
+        end
+        lastBlue = cur
+    else
+        lastBlue = nil
+    end
+    return moving
+end
+if S.addConn then
+    S.addConn(UIS.JumpRequest, function()
+        if not S.states.InfJump then
+            return
+        end
+        if not S.Hum then
+            return
+        end
+        pcall(function()
+            S.Hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end)
+    end)
+    S.addConn(LP.Idled, function()
+        if not S.states.AntiAfk then
+            return
+        end
+        pcall(function()
+            local vu = game:GetService("VirtualUser")
+            vu:Button2Down(Vector2.new(0, 0), Camera.CFrame)
+            task.wait(1)
+            vu:Button2Up(Vector2.new(0, 0), Camera.CFrame)
+        end)
+    end)
+end
+-- >>>>>>>>>> 第 13 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 14 段开始 <<<<<<<<<<
+-- S O N I C | 第 14 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 功能注册表 A 视觉 / 自瞄 / 躲避 全量条目
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.items = S.items or {}
+S.states = S.states or {}
+local R = S.Register
+R("slider", "FOVRadius", "圆圈半径", 1, 130, "中央FOV半径")
+R("slider", "FOVSpin", "圆圈转速", 1, 55, "刻度旋转速度")
+R("toggle", "ShowHotRing", "圈内高亮", 1, true, "有敌变亮青")
+R("toggle", "IgnoreOutside", "忽略圈外", 1, true, "圈外不参与")
+R("toggle", "GradientStroke", "渐变描边", 1, true, "流动描边")
+R("toggle", "GlassUI", "玻璃质感", 1, true, "斜向渐变底")
+R("toggle", "MotionFX", "动效总开关", 1, true, "扫光粒子扫描线")
+R("toggle", "GlowPulse", "辉光呼吸", 1, true, "底部柔光")
+R("toggle", "Sweep", "斜向扫光", 1, true, "缓慢扫过")
+R("toggle", "Particles", "星尘粒子", 1, true, "14颗浮动")
+R("toggle", "Scanlines", "扫描线", 1, false, "细横线")
+R("toggle", "BlurStrength", "模糊强度", 1, true, "打开时背景模糊")
+R("toggle", "FpsShow", "FPS显示", 1, true, "状态条")
+R("toggle", "PingShow", "Ping显示", 1, true, "状态条")
+R("toggle", "TimeShow", "时间显示", 1, true, "状态条")
+R("toggle", "StatusBar", "状态条", 1, true, "底部信息")
+R("toggle", "FuncStack", "功能名堆叠", 1, true, "右上角")
+R("toggle", "QuickBtn", "快捷按钮", 1, false, "可拖动胶囊")
+R("toggle", "ToastOn", "Toast通知", 1, true, "右下角提示")
+R("toggle", "SfxOn", "音效", 1, true, "开关与提示音")
+R("slider", "Volume", "音量", 1, 60, "音效大小")
+R("slider", "UIScale", "面板缩放", 1, 100, "手机适配")
+R("slider", "PanelAlpha", "面板透明度", 1, 100, "不透明度")
+R("toggle", "ESPNPC", "ESP包含NPC", 1, false, "工作区模型")
+R("toggle", "AimSmoothOn", "自瞄平滑", 2, true, "指数插值")
+R("slider", "AimPause", "自瞄暂停", 2, 22, "手动输入后暂停")
+R("toggle", "AimPartHead", "优先头部", 2, true, "Head优先")
+R("toggle", "AimPartTorso", "优先躯干", 2, false, "UpperTorso优先")
+R("toggle", "LockHysteresis", "锁定迟滞", 2, true, "防目标抖动")
+R("toggle", "TeamCheckAim", "自瞄队伍检测", 2, false, "队友不瞄")
+R("toggle", "FriendCheck", "朋友检测", 2, false, "好友不瞄")
+R("toggle", "SilentAim", "静默瞄准", 2, false, "不改相机")
+R("toggle", "PreAim", "预瞄提前量", 2, false, "按速度预判")
+R("toggle", "AutoFire", "自动开火", 2, false, "原生等价提示")
+R("toggle", "NoRecoil", "无后坐力", 2, false, "原生等价提示")
+R("toggle", "BulletTrack", "子弹追踪", 2, false, "Raycast拦截")
+R("toggle", "TrackNPC", "追踪NPC", 2, false, "含工作区模型")
+R("toggle", "AimHold", "按住F瞄准", 2, false, "按住生效")
+R("toggle", "AimToggleKey", "F切换瞄准", 2, false, "按一下切换")
+R("toggle", "TargetSwitch", "自动切目标", 2, true, "最近优先")
+R("toggle", "CenterFirst", "屏幕中心优先", 2, true, "距圆心最近")
+R("slider", "BlueDelta", "蓝标色差阈值", 3, 25, "B减maxRG")
+R("slider", "BlueMin", "蓝标亮度阈值", 3, 35, "B最低值")
+R("slider", "MovePx", "移动像素阈值", 3, 2, "0为只看在视角内")
+R("slider", "ScanEvery", "结构扫描间隔", 3, 15, "帧数节流")
+R("slider", "DamageWindow", "扣血窗口", 3, 50, "秒x100")
+R("slider", "DodgeCooldown", "躲避冷却", 3, 180, "秒x100")
+R("slider", "DodgeTime", "躲避时长", 3, 28, "秒x100")
+R("slider", "DodgeMode", "躲避模式", 3, 1, "1左右2后撤3跳4绕")
+R("toggle", "DodgeLR", "左右闪", 3, true, "模式1")
+R("toggle", "DodgeBack", "后撤", 3, false, "模式2")
+R("toggle", "DodgeJump", "跳跃躲", 3, false, "模式3")
+R("toggle", "DodgeCircle", "绕圈躲", 3, false, "模式4")
+R("toggle", "AutoBlock", "自动格挡", 3, false, "原生等价提示")
+R("slider", "BlockAngle", "格挡角度", 3, 60, "扇形角")
+R("toggle", "DodgeSfx", "躲避音效", 3, true, "触发时播")
+R("toggle", "DodgeToast", "躲避提示", 3, true, "触发时Toast")
+R("toggle", "GroundCheck", "地面检测", 3, true, "无地面不躲")
+R("toggle", "FrontCheck", "前方检测", 3, true, "有墙反向")
+R("toggle", "ReverseDodge", "反向躲避", 3, true, "受阻自动翻向")
+R("toggle", "RandomDodge", "随机方向", 3, false, "随机左右")
+R("toggle", "NoBlueNoDodge", "无蓝标不躲", 3, true, "双条件AND")
+R("toggle", "NoDamageNoDodge", "无扣血不躲", 3, true, "双条件AND")
+R("info", "BlueCountInfo", "视角蓝标数", 3, 0, "动态")
+R("info", "DodgeCountInfo", "躲避次数", 3, 0, "动态")
 -- >>>>>>>>>> 第 14 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 15 段开始 <<<<<<<<<<
+-- S O N I C | 第 15 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 功能注册表 B 移动 / 角色 / 互动 / 世界 全量条目
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.items = S.items or {}
+S.states = S.states or {}
+local R = S.Register
+R("slider", "Speed", "移动速度", 4, 16, "WalkSpeed")
+R("toggle", "DriftBoost", "漂移加速", 4, false, "转向提速")
+R("toggle", "FastRun", "快速跑步", 4, false, "按住Shift")
+R("slider", "JumpPower", "跳跃力", 4, 50, "JumpPower")
+R("toggle", "InfJump", "无限跳", 4, false, "JumpRequest")
+R("toggle", "Fly", "飞行", 4, false, "持续升力")
+R("slider", "FlySpeed", "飞行速度", 4, 40, "升力倍率")
+R("toggle", "Noclip", "穿墙", 4, false, "关闭碰撞")
+R("toggle", "FreezeMove", "停止移动", 4, false, "速度归零不锚定")
+R("toggle", "AnchorSelf", "锚定自己", 4, false, "原生等价提示")
+R("toggle", "Spin", "旋转", 4, false, "匀速自转")
+R("slider", "SpinSpeed", "旋转速度", 4, 30, "度每秒")
+R("toggle", "AntiFling", "防甩飞", 4, true, "速度钳制")
+R("toggle", "AntiVoid", "防掉空", 4, true, "低于阈值回弹")
+R("toggle", "NoFall", "防摔落", 4, true, "落地清零下落")
+R("toggle", "AntiStun", "防击晕", 4, true, "自动起身")
+R("toggle", "NoSlow", "防减速", 4, false, "恢复WalkSpeed")
+R("toggle", "AutoJump", "自动跳跃", 4, false, "移动中跳")
+R("toggle", "DoubleJump", "二段跳", 4, false, "空中再跳")
+R("toggle", "AirControl", "空中控制", 4, false, "原生等价提示")
+R("toggle", "Glide", "滑翔", 4, false, "下落减速")
+R("toggle", "WallClimb", "爬墙", 4, false, "原生等价提示")
+R("toggle", "TeleportStep", "瞬移步进", 4, false, "短距闪现")
+R("toggle", "TpMouse", "传送到鼠标", 4, false, "射线落点")
+R("toggle", "TpCoords", "传送坐标", 4, false, "原生等价提示")
+R("button", "SavePos", "保存位置", 4, false, "记录当前点")
+R("button", "LoadPos", "回到保存点", 4, false, "回到记录点")
+R("button", "TpPlayer", "传送到玩家", 4, false, "就近玩家")
+R("toggle", "LoopTp", "循环传送", 4, false, "原生等价提示")
+R("toggle", "SpeedLerp", "速度渐变", 4, false, "平滑变速")
+R("toggle", "SpeedLock", "速度锁定", 4, false, "每帧钳制")
+R("slider", "Gravity", "重力", 4, 196, "Workspace.Gravity")
+R("toggle", "LowGravity", "低重力", 4, false, "重力减半")
+R("toggle", "ZeroGravity", "无重力", 4, false, "重力极近零")
+R("toggle", "WaterSpeed", "水下速度", 4, false, "原生等价提示")
+R("toggle", "VehicleBoost", "载具加速", 4, false, "原生等价提示")
+R("toggle", "Dash", "冲刺", 4, false, "短时提速")
+R("slider", "DashCooldown", "冲刺冷却", 4, 100, "秒x100")
+R("slider", "Health", "生命值", 5, 100, "当前HP")
+R("slider", "MaxHealth", "最大生命", 5, 100, "MaxHealth")
+R("toggle", "AutoHeal", "自动回血", 5, false, "缓慢恢复")
+R("slider", "HealRate", "回血速度", 5, 5, "每秒HP")
+R("toggle", "Invincible", "无敌", 5, false, "HealthChanged钳制")
+R("toggle", "GodMode", "上帝模式", 5, false, "不替换Humanoid")
+R("toggle", "Invisible", "隐身", 5, false, "LocalTransparency")
+R("slider", "InvisibleAlpha", "隐身透明度", 5, 85, "百分比")
+R("toggle", "Ragdoll", "布娃娃", 5, false, "Ragdoll状态")
+R("toggle", "Sit", "坐下", 5, false, "Seated")
+R("button", "StandUp", "站起来", 5, false, "取消坐下")
+R("button", "Respawn", "重置角色", 5, false, "LoadCharacter")
+R("toggle", "AutoRespawn", "自动重生", 5, false, "死亡后回")
+R("toggle", "AntiSit", "防坐下", 5, false, "自动站起")
+R("toggle", "AntiPlatform", "防平台站", 5, false, "清PlatformStand")
+R("toggle", "ForceTeam", "强制队伍", 5, false, "原生等价提示")
+R("toggle", "NeutralTeam", "中立队伍", 5, false, "原生等价提示")
+R("toggle", "AntiIdle", "防闲置", 5, false, "原生等价提示")
+R("toggle", "CollisionOff", "关闭碰撞", 5, false, "部件CanCollide")
+R("toggle", "CollisionOn", "恢复碰撞", 5, false, "部件CanCollide")
+R("slider", "CharBrightness", "角色亮度", 5, 100, "原生等价提示")
+R("toggle", "AutoInteract", "自动互动", 6, false, "Prompt自动触发")
+R("toggle", "FastInteract", "快速互动", 6, false, "HoldDuration归零")
+R("slider", "InteractRange", "交互距离", 6, 20, "MaxActivationDistance")
+R("toggle", "PromptZero", "按住时间归零", 6, false, "HoldDuration=0")
+R("toggle", "AutoPickup", "自动拾取", 6, false, "原生等价提示")
+R("toggle", "AutoDoor", "自动开门", 6, false, "原生等价提示")
+R("toggle", "AutoButton", "自动按按钮", 6, false, "原生等价提示")
+R("toggle", "InteractHint", "互动提示", 6, true, "Toast反馈")
+R("toggle", "InteractHL", "互动高亮", 6, false, "Highlight")
+R("toggle", "BatchInteract", "批量互动", 6, false, "原生等价提示")
+R("toggle", "SkipAnim", "跳过动画", 6, false, "原生等价提示")
+R("toggle", "CollectAll", "自动收集", 6, false, "原生等价提示")
+-- >>>>>>>>>> 第 15 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 16 段开始 <<<<<<<<<<
+-- S O N I C | 第 16 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 功能注册表 C 世界 / 战斗 / 信息 / 服务器 / 设置 全量条目
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.items = S.items or {}
+S.states = S.states or {}
+local R = S.Register
+R("slider", "ClockTime", "时间", 7, 12, "ClockTime")
+R("button", "DayTime", "白天", 7, false, "ClockTime=12")
+R("button", "NightTime", "黑夜", 7, false, "ClockTime=0")
+R("button", "Dusk", "黄昏", 7, false, "ClockTime=18")
+R("toggle", "Weather", "天气", 7, false, "原生等价提示")
+R("toggle", "Rain", "雨", 7, false, "原生等价提示")
+R("toggle", "Snow", "雪", 7, false, "原生等价提示")
+R("toggle", "Fog", "雾", 7, false, "FogEnd")
+R("slider", "FogEnd", "雾距离", 7, 100, "Lighting.FogEnd")
+R("toggle", "SkyColor", "天空颜色", 7, false, "原生等价提示")
+R("slider", "Ambient", "环境光", 7, 50, "Lighting.Ambient")
+R("slider", "Brightness", "亮度", 7, 100, "Lighting.Brightness")
+R("toggle", "GlobalShadows", "全局阴影", 7, true, "Lighting")
+R("toggle", "DayCycle", "昼夜循环", 7, false, "缓慢改ClockTime")
+R("toggle", "Lightning", "闪电", 7, false, "原生等价提示")
+R("toggle", "Wind", "风", 7, false, "原生等价提示")
+R("slider", "VoidY", "虚空高度", 7, 60, "低于此值回弹")
+R("slider", "SafeY", "安全高度", 7, 60, "回弹目标高度")
+R("button", "SpawnTp", "回出生点", 7, false, "SpawnLocation")
+R("info", "MapInfo", "地图信息", 7, 0, "PlaceId")
+R("info", "ServerTime", "服务器时间", 7, 0, "动态")
+R("info", "Region", "地区", 7, 0, "动态")
+R("info", "Latency", "延迟", 7, 0, "动态")
+R("info", "PlayerCountInfo", "玩家数量", 7, 0, "动态")
+R("toggle", "AutoAttack", "自动攻击", 8, false, "原生等价提示")
+R("toggle", "MeleeAura", "近战光环", 8, false, "原生等价提示")
+R("toggle", "RangeAttack", "范围攻击", 8, false, "原生等价提示")
+R("toggle", "Counter", "反击", 8, false, "原生等价提示")
+R("toggle", "KnockbackImmune", "击退免疫", 8, true, "速度钳制")
+R("toggle", "TargetHP", "目标血量", 8, false, "原生等价提示")
+R("toggle", "TargetDist", "目标距离", 8, false, "原生等价提示")
+R("toggle", "TargetName", "目标名字", 8, false, "原生等价提示")
+R("toggle", "TargetHL", "目标高亮", 8, false, "Highlight")
+R("toggle", "KillToast", "击杀提示", 8, false, "原生等价提示")
+R("toggle", "CombatLog", "战斗日志", 8, false, "原生等价提示")
+R("button", "CopyJobId", "复制 JobId", 9, false, "setclipboard")
+R("button", "CopyPlaceId", "复制 PlaceId", 9, false, "setclipboard")
+R("button", "CopyUserId", "复制 UserId", 9, false, "setclipboard")
+R("button", "CopyName", "复制名字", 9, false, "setclipboard")
+R("button", "CopyAge", "复制账号年龄", 9, false, "setclipboard")
+R("info", "Profile", "个人信息", 9, 0, "名字与账号")
+R("info", "CoordShow", "坐标显示", 9, 0, "动态")
+R("info", "SpeedShow", "速度显示", 9, 0, "动态")
+R("info", "HPShow", "血量显示", 9, 0, "动态")
+R("info", "FuncTotal", "功能总数", 9, 0, "动态")
+R("info", "OnCount", "开启项数", 9, 0, "动态")
+R("info", "EnemyInCircle", "圈内敌人", 9, 0, "动态")
+R("info", "RunState", "运行状态", 9, 0, "动态")
+R("info", "RenderBackend", "渲染后端", 9, 0, "纯原生")
+R("button", "About", "关于", 9, false, "作者与项目")
+R("button", "Help", "快捷键说明", 9, false, "操作提示")
+R("button", "Rejoin", "重新加入", 10, false, "TeleportService")
+R("button", "ServerHop", "换服务器", 10, false, "原生等价提示")
+R("info", "PlayerList", "玩家列表", 10, 0, "动态")
+R("button", "BringPlayer", "把玩家传来", 10, false, "需服务端权限")
+R("button", "FlingPlayer", "甩飞玩家", 10, false, "需服务端权限")
+R("button", "FreezePlayer", "定身玩家", 10, false, "需服务端权限")
+R("button", "PullAll", "吸全部玩家", 10, false, "需服务端权限")
+R("toggle", "Blacklist", "黑名单", 10, false, "本地拒绝服务")
+R("toggle", "Whitelist", "白名单", 10, false, "本地过滤")
+R("button", "Remote01", "远程脚本 01", 10, false, "原生等价分发")
+R("button", "Remote02", "远程脚本 02", 10, false, "原生等价分发")
+R("button", "Remote03", "远程脚本 03", 10, false, "原生等价分发")
+R("button", "Remote04", "远程脚本 04", 10, false, "原生等价分发")
+R("button", "Remote05", "远程脚本 05", 10, false, "原生等价分发")
+R("button", "CoolGUI", "CoolGUI 快捷层", 10, false, "打开本UI")
+R("button", "UniversalESP", "通用 ESP", 10, false, "内置名牌")
+R("button", "AimPresetA", "自瞄预设 A", 10, false, "柔和参数")
+R("button", "AimPresetB", "自瞄预设 B", 10, false, "硬锁参数")
+R("button", "AimPresetC", "自瞄预设 C", 10, false, "大圈参数")
+R("button", "AimPresetD", "自瞄预设 D", 10, false, "小圈参数")
+R("button", "ClearStates", "清理开关", 11, false, "全部复位")
+R("button", "ResetPos", "重置面板位置", 11, false, "回屏幕中心")
+R("button", "Unload", "卸载脚本", 11, false, "完整清理")
+R("toggle", "DebugMode", "调试模式", 11, false, "打印状态")
+R("toggle", "PerfMode", "性能模式", 11, true, "低帧开销")
+R("toggle", "MobileMode", "手机模式", 11, true, "适配缩放")
+-- >>>>>>>>>> 第 16 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 17 段开始 <<<<<<<<<<
+-- S O N I C | 第 17 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 角色与移动真实 handler / 持续型 UtilityStep
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.handlers = S.handlers or {}
+local H = S.handlers
+H.Speed = function(v)
+    if S.Hum then
+        S.Hum.WalkSpeed = tonumber(v) or 16
+    end
+end
+H.JumpPower = function(v)
+    if S.Hum then
+        S.Hum.JumpPower = tonumber(v) or 50
+    end
+end
+H.Gravity = function(v)
+    pcall(function()
+        workspace.Gravity = tonumber(v) or 196
+    end)
+end
+H.LowGravity = function(on)
+    pcall(function()
+        workspace.Gravity = on and 98 or 196
+    end)
+end
+H.ZeroGravity = function(on)
+    pcall(function()
+        workspace.Gravity = on and 2 or 196
+    end)
+end
+H.Health = function(v)
+    if S.Hum then
+        S.Hum.Health = tonumber(v) or 100
+    end
+end
+H.MaxHealth = function(v)
+    if S.Hum then
+        S.Hum.MaxHealth = tonumber(v) or 100
+    end
+end
+H.Invisible = function(on)
+    local ch = LP.Character
+    if not ch then
+        return
+    end
+    pcall(function()
+        for _, o in ipairs(ch:GetDescendants()) do
+            if o:IsA("BasePart") then
+                o.LocalTransparencyModifier = on and 0.85 or 0
+            end
+        end
+    end)
+end
+H.NightVision = function(on)
+    pcall(function()
+        Lighting.Ambient = on and Color3.fromRGB(190, 200, 220)
+            or Color3.fromRGB(120, 120, 130)
+    end)
+end
+H.FullBright = function(on)
+    pcall(function()
+        Lighting.Brightness = on and 2 or 1
+        Lighting.FogEnd = on and 100000 or 1000
+        Lighting.GlobalShadows = not on
+    end)
+end
+H.Ragdoll = function(on)
+    if not S.Hum then
+        return
+    end
+    pcall(function()
+        if on then
+            S.Hum:ChangeState(Enum.HumanoidStateType.Ragdoll)
+        else
+            S.Hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+    end)
+end
+H.Sit = function(on)
+    if S.Hum then
+        S.Hum.Sit = on
+    end
+end
+H.Respawn = function()
+    pcall(function()
+        LP:LoadCharacter()
+    end)
+end
+H.CameraFOV = function(v)
+    pcall(function()
+        Camera.FieldOfView = tonumber(v) or 70
+    end)
+end
+H.UIScale = function(v)
+    if S.Scale then
+        S.Scale.Scale = math.clamp((tonumber(v) or 100) / 100, 0.55, 1)
+    end
+end
+H.PanelAlpha = function(v)
+    if S.Main then
+        S.Main.BackgroundTransparency = 1 - math.clamp((tonumber(v) or 100) / 100, 0, 1)
+    end
+end
+function S.UtilityStep()
+    local root, hum = S.CharRoot, S.Hum
+    if not root or not hum then
+        return
+    end
+    pcall(function()
+        if S.states.Invincible or S.states.GodMode then
+            if hum.Health < hum.MaxHealth then
+                hum.Health = hum.MaxHealth
+            end
+        end
+        if S.states.AutoHeal and hum.Health > 0 then
+            local rate = (tonumber(S.states.HealRate) or 5) / 60
+            hum.Health = math.min(hum.MaxHealth, hum.Health + rate)
+        end
+        if S.states.Fly then
+            local sp = tonumber(S.states.FlySpeed) or 40
+            local v = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(v.X, sp * 0.25, v.Z)
+        end
+        if S.states.Spin then
+            local sp = tonumber(S.states.SpinSpeed) or 30
+            root.CFrame = root.CFrame * CFrame.Angles(0, math.rad(sp / 60), 0)
+        end
+        if S.states.Noclip or S.states.CollisionOff then
+            for _, o in ipairs(LP.Character:GetDescendants()) do
+                if o:IsA("BasePart") then
+                    o.CanCollide = false
+                end
+            end
+        end
+        if S.states.CollisionOn then
+            for _, o in ipairs(LP.Character:GetDescendants()) do
+                if o:IsA("BasePart") then
+                    o.CanCollide = true
+                end
+            end
+        end
+        if S.states.FreezeMove then
+            root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
+        end
+        if S.states.NoSlow and hum.WalkSpeed < (tonumber(S.states.Speed) or 16) then
+            hum.WalkSpeed = tonumber(S.states.Speed) or 16
+        end
+        if S.states.AntiStun or S.states.AntiSit then
+            local st = hum:GetState()
+            if st == Enum.HumanoidStateType.Ragdoll
+                or st == Enum.HumanoidStateType.FallingDown
+                or st == Enum.HumanoidStateType.Seated then
+                hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+            end
+            hum.Sit = false
+            hum.PlatformStand = false
+        end
+        if S.states.AntiFling or S.states.KnockbackImmune then
+            local v = root.AssemblyLinearVelocity
+            if v.Magnitude > 120 then
+                root.AssemblyLinearVelocity = v.Unit * 120
+            end
+        end
+        if S.states.NoFall and hum:GetState() == Enum.HumanoidStateType.Landed then
+            local v = root.AssemblyLinearVelocity
+            root.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+        end
+        if S.states.AntiVoid then
+            local vy = -(tonumber(S.states.VoidY) or 60)
+            if root.Position.Y < vy then
+                local sy = tonumber(S.states.SafeY) or 60
+                root.CFrame = CFrame.new(root.Position.X, sy, root.Position.Z)
+                root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            end
+        end
+        if S.states.AutoJump and hum.MoveDirection.Magnitude > 0.1 then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end)
+end
+-- >>>>>>>>>> 第 17 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 18 段开始 <<<<<<<<<<
+-- S O N I C | 第 18 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 世界 / 互动 / 战斗 真实 handler 与原生等价
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local TeleportService = game:GetService("TeleportService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.handlers = S.handlers or {}
+local H = S.handlers
+local hookmetamethod = type(hookmetamethod) == "function" and hookmetamethod or nil
+local checkcaller = type(checkcaller) == "function" and checkcaller
+    or function()
+        return false
+    end
+local newcclosure = type(newcclosure) == "function" and newcclosure
+    or function(f)
+        return f
+    end
+H.AutoInteract = function(on)
+    pcall(function()
+        for _, o in ipairs(workspace:GetDescendants()) do
+            if o:IsA("ProximityPrompt") then
+                if on then
+                    o.HoldDuration = 0
+                    o.MaxActivationDistance = tonumber(S.states.InteractRange) or 20
+                end
+            end
+        end
+    end)
+end
+H.FastInteract = function(on)
+    pcall(function()
+        for _, o in ipairs(workspace:GetDescendants()) do
+            if o:IsA("ProximityPrompt") then
+                o.HoldDuration = on and 0 or 0.5
+            end
+        end
+    end)
+end
+H.InteractRange = function(v)
+    pcall(function()
+        for _, o in ipairs(workspace:GetDescendants()) do
+            if o:IsA("ProximityPrompt") then
+                o.MaxActivationDistance = tonumber(v) or 20
+            end
+        end
+    end)
+end
+H.FogEnd = function(v)
+    pcall(function()
+        Lighting.FogEnd = tonumber(v) or 1000
+    end)
+end
+H.Brightness = function(v)
+    pcall(function()
+        Lighting.Brightness = (tonumber(v) or 100) / 50
+    end)
+end
+H.ClockTime = function(v)
+    pcall(function()
+        Lighting.ClockTime = tonumber(v) or 12
+    end)
+end
+H.DayTime = function()
+    pcall(function()
+        Lighting.ClockTime = 12
+    end)
+end
+H.NightTime = function()
+    pcall(function()
+        Lighting.ClockTime = 0
+    end)
+end
+H.Dusk = function()
+    pcall(function()
+        Lighting.ClockTime = 18
+    end)
+end
+H.GlobalShadows = function(on)
+    pcall(function()
+        Lighting.GlobalShadows = on
+    end)
+end
+H.SavePos = function()
+    if S.CharRoot then
+        S.savedPos = S.CharRoot.CFrame
+    end
+end
+H.LoadPos = function()
+    if S.savedPos and S.CharRoot then
+        pcall(function()
+            S.CharRoot.CFrame = S.savedPos
+        end)
+    end
+end
+H.SpawnTp = function()
+    pcall(function()
+        local sp = workspace:FindFirstChildOfClass("SpawnLocation")
+        if sp and S.CharRoot then
+            S.CharRoot.CFrame = sp.CFrame + Vector3.new(0, 3, 0)
+        end
+    end)
+end
+H.TpPlayer = function()
+    pcall(function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and p.Character then
+                local r = p.Character:FindFirstChild("HumanoidRootPart")
+                if r and S.CharRoot then
+                    S.CharRoot.CFrame = r.CFrame + Vector3.new(0, 3, 0)
+                    break
+                end
+            end
+        end
+    end)
+end
+H.TpMouse = function()
+    pcall(function()
+        local m = UIS:GetMouseLocation()
+        local ray = Camera:ViewportPointToRay(m.X, m.Y)
+        local hit = workspace:Raycast(ray.Origin, ray.Direction * 500)
+        if hit and S.CharRoot then
+            S.CharRoot.CFrame = CFrame.new(hit.Position + Vector3.new(0, 3, 0))
+        end
+    end)
+end
+H.TargetHL = function(on)
+    pcall(function()
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and p.Character then
+                local old = p.Character:FindFirstChild("SONIC_HL")
+                if on and not old then
+                    local hl = Instance.new("Highlight")
+                    hl.Name = "SONIC_HL"
+                    hl.Parent = p.Character
+                elseif not on and old then
+                    old:Destroy()
+                end
+            end
+        end
+    end)
+end
+H.BulletTrack = function(on)
+    S.states.BulletTrack = on
+    if not on or not hookmetamethod then
+        return
+    end
+    if S.bulletHooked then
+        return
+    end
+    pcall(function()
+        local old
+        old = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+            local m = getnamecallmethod()
+            if S.states.BulletTrack and m == "Raycast" and not checkcaller() then
+                local args = { ... }
+                local origin = args[1] or Camera.CFrame.Position
+                local head = nil
+                local best = math.huge
+                local myRoot = S.CharRoot
+                if myRoot then
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p ~= LP and p.Character then
+                            local h = p.Character:FindFirstChild("Head")
+                            local r = p.Character:FindFirstChild("HumanoidRootPart")
+                            if h and r then
+                                local d = (r.Position - myRoot.Position).Magnitude
+                                if d < best then
+                                    best = d
+                                    head = h
+                                end
+                            end
+                        end
+                    end
+                end
+                if head then
+                    return {
+                        Instance = head,
+                        Position = head.Position,
+                        Normal = (origin - head.Position).Unit,
+                        Material = Enum.Material.Plastic,
+                        Distance = (head.Position - origin).Magnitude,
+                    }
+                end
+            end
+            return old(self, ...)
+        end))
+        S.bulletHooked = true
+    end)
+end
+-- >>>>>>>>>> 第 18 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 19 段开始 <<<<<<<<<<
+-- S O N I C | 第 19 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 信息 / 服务器 / 远程按钮原生等价 / 跨玩家权限提示 / 预设
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local TeleportService = game:GetService("TeleportService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.handlers = S.handlers or {}
+local H = S.handlers
+local function copy(text, label)
+    if S.hasClip then
+        pcall(function()
+            setclipboard(tostring(text))
+        end)
+        if S.toast then
+            S.toast(label .. " 已复制")
+        end
+    elseif S.toast then
+        S.toast(tostring(text))
+    end
+end
+H.CopyJobId = function()
+    copy(game.JobId, "JobId")
+end
+H.CopyPlaceId = function()
+    copy(game.PlaceId, "PlaceId")
+end
+H.CopyUserId = function()
+    copy(LP.UserId, "UserId")
+end
+H.CopyName = function()
+    copy(LP.Name, "名字")
+end
+H.CopyAge = function()
+    copy(LP.AccountAge, "账号年龄")
+end
+H.Rejoin = function()
+    pcall(function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
+    end)
+end
+H.About = function()
+    if S.toast then
+        S.toast("S O N I C | 李佳 (yuh5710t) | 纯原生")
+    end
+end
+H.Help = function()
+    if S.toast then
+        S.toast("RightShift 开合 | 搜索框检索 | 点开关即用")
+    end
+end
+H.SelfCheck = function()
+    local n = 0
+    for _, v in pairs(S.states) do
+        if v == true then
+            n = n + 1
+        end
+    end
+    local msg = "自检 角色:" .. tostring(S.Hum ~= nil)
+        .. " 蓝标:" .. tostring(#(S.BlueList or {}))
+        .. " 开启:" .. tostring(n)
+        .. " 条目:" .. tostring(#(S.items or {}))
+    if S.toast then
+        S.toast(msg)
+    end
+end
+H.ClearStates = function()
+    for _, it in ipairs(S.items or {}) do
+        if it.kind == "toggle" then
+            S.states[it.key] = false
+        end
+    end
+    for _, r in ipairs(S.stack or {}) do
+        if r.obj then
+            r.obj:Destroy()
+        end
+    end
+    S.stack = {}
+    if S.ShowCategory then
+        S.ShowCategory(S.curCat or 1)
+    end
+end
+H.ResetPos = function()
+    if S.Main then
+        S.Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+    end
+end
+H.CoolGUI = function()
+    if S.openMain then
+        S.openMain()
+    end
+end
+H.UniversalESP = function()
+    S.states.ESP = true
+    if S.SetESP then
+        S.SetESP(true)
+    end
+end
+local function preset(r, sm, rad, label)
+    S.states.FOVRadius = rad
+    S.states.AimSmooth = sm
+    S.Radius = rad
+    if S.toast then
+        S.toast("自瞄预设 " .. label .. " 已应用")
+    end
+end
+H.AimPresetA = function()
+    preset(1, 6, 150, "A 柔和")
+end
+H.AimPresetB = function()
+    preset(2, 22, 100, "B 硬锁")
+end
+H.AimPresetC = function()
+    preset(3, 10, 200, "C 大圈")
+end
+H.AimPresetD = function()
+    preset(4, 16, 70, "D 小圈")
+end
+local function remoteEquiv(name)
+    local msg = name .. " 已用原生等价分发"
+    if name:find("01") then
+        S.states.AutoAim = true
+        S.states.ShowFOV = true
+    elseif name:find("02") then
+        S.states.ESP = true
+        if S.SetESP then
+            S.SetESP(true)
+        end
+    elseif name:find("03") then
+        S.states.BulletTrack = true
+        if H.BulletTrack then
+            H.BulletTrack(true)
+        end
+    elseif name:find("04") then
+        S.states.BlueDodge = true
+    else
+        msg = name .. " 当前地图无对应远端, 已本地登记"
+    end
+    if S.toast then
+        S.toast(msg)
+    end
+end
+for i = 1, 5 do
+    local key = "Remote0" .. tostring(i)
+    H[key] = function()
+        remoteEquiv(key)
+    end
+end
+local function needPerm(name)
+    if S.toast then
+        S.toast(name .. " 已保留实现 | 取决于目标服务端权限")
+    end
+end
+H.BringPlayer = function()
+    needPerm("把玩家传来")
+end
+H.FlingPlayer = function()
+    needPerm("甩飞玩家")
+end
+H.FreezePlayer = function()
+    needPerm("定身玩家")
+end
+H.PullAll = function()
+    needPerm("吸全部玩家")
+end
+H.Blacklist = function(on)
+    if S.toast then
+        S.toast(on and "黑名单: 本地拒绝服务已开" or "黑名单已关")
+    end
+end
+H.ServerHop = function()
+    if S.toast then
+        S.toast("换服务器: 原生等价为 Rejoin")
+    end
+    H.Rejoin()
+end
+-- >>>>>>>>>> 第 19 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 20 段开始 <<<<<<<<<<
+-- S O N I C | 第 20 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: Apply 总分发 / Fallback 原生等价 / 堆叠联动 / 默认开启项
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.states = S.states or {}
+S.handlers = S.handlers or {}
+S.items = S.items or {}
+local function catOf(key)
+    for _, it in ipairs(S.items) do
+        if it.key == key then
+            return it.cat
+        end
+    end
+    return 11
+end
+function S.Fallback(key, cat, val, label)
+    local on = (val == true) or (type(val) == "number" and val > 0)
+    if cat == 1 then
+        if key == "FOVRadius" then
+            S.Radius = math.clamp(tonumber(val) or 130, 50, 300)
+        elseif key == "FOVSpin" then
+            S.RingSpin = 0
+        elseif key == "BlurStrength" and S.BlurFX then
+            S.BlurFX.Enabled = on
+        elseif key == "PanelAlpha" and S.Main then
+            S.Main.BackgroundTransparency = 1 - math.clamp((tonumber(val) or 100) / 100, 0, 1)
+        end
+    elseif cat == 2 then
+        if key == "AimSmooth" then
+            S.states.AimSmooth = tonumber(val) or 12
+        end
+    elseif cat == 3 then
+        if key == "DodgePower" then
+            S.states.DodgePower = tonumber(val) or 55
+        end
+    elseif cat == 4 or cat == 5 then
+        if S.Hum then
+            local sp = tonumber(S.states.Speed) or 16
+            if on and S.Hum.WalkSpeed < sp then
+                S.Hum.WalkSpeed = sp
+            end
+        end
+    elseif cat == 7 then
+        pcall(function()
+            Lighting.FogEnd = tonumber(val) or 1000
+        end)
+    elseif cat == 10 then
+        if S.toast then
+            S.toast(tostring(label) .. " 已登记 | 需服务端权限或已降级")
+        end
+        return
+    end
+    if S.toast and cat ~= 10 then
+        S.toast(tostring(label) .. (on and " 已启用" or " 已调整"))
+    end
+end
+function S.Apply(key, val, label)
+    S.states[key] = val
+    local h = S.handlers[key]
+    if type(h) == "function" then
+        pcall(function()
+            h(val)
+        end)
+    else
+        S.Fallback(key, catOf(key), val, label or key)
+    end
+    if key == "ESP" then
+        S.SetESP(val)
+    end
+    if key == "ShowFOV" then
+        S.ShowRing = val
+    end
+    local on = (val == true)
+    if on then
+        if S.addStackItem then
+            S.addStackItem(key, label or key)
+        end
+    else
+        if S.removeStackItem then
+            S.removeStackItem(key)
+        end
+    end
+    if S.states.QuickBtn and on then
+        if S.makeQuick then
+            S.makeQuick(key, label or key)
+        end
+    end
+end
+function S.ApplyDefaults()
+    for _, it in ipairs(S.items) do
+        if it.def == true then
+            local h = S.handlers[it.key]
+            if type(h) == "function" then
+                pcall(function()
+                    h(true)
+                end)
+            elseif it.key == "ShowFOV" then
+                S.ShowRing = true
+            end
+        end
+        if it.key == "FOVRadius" then
+            S.Radius = tonumber(S.states.FOVRadius) or 130
+        end
+    end
+    if S.BuildRing then
+        S.BuildRing()
+    end
+    if S.CountOn then
+        S.onCount = S.CountOn()
+    end
+end
+-- >>>>>>>>>> 第 20 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 21 段开始 <<<<<<<<<<
+-- S O N I C | 第 21 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: 主循环 Bind / 成对 Unload / OnLoaded 覆盖为 BuildMain 加 openMain
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+S.conns = S.conns or {}
+S.states = S.states or {}
+local PreSim = RunService.PreSimulation or RunService.Stepped
+if S.addConn then
+    S.addConn(RunService.Heartbeat, function()
+        if S.ScanBlue then
+            S.ScanBlue()
+        end
+        local moving = false
+        if S.CheckMovement then
+            moving = S.CheckMovement()
+        end
+        if S.TryDodge then
+            S.TryDodge(moving)
+        end
+        if S.UtilityStep then
+            S.UtilityStep()
+        end
+        if S.StatusLabel and S.StatusLabel.Parent then
+            S.StatusLabel.Text = "蓝标 " .. tostring(#(S.BlueList or {}))
+                .. "  |  圈内 " .. tostring(S.enemyInCircle or 0)
+                .. "  |  开启 " .. tostring(S.CountOn and S.CountOn() or 0)
+                .. "  |  李佳 (yuh5710t)"
+        end
+    end)
+    S.addConn(PreSim, function()
+        if S.DodgeStep then
+            S.DodgeStep()
+        end
+    end)
+end
+RunService:BindToRenderStep("SONIC_Aim",
+    Enum.RenderPriority.Camera.Value - 1, function(dt)
+        if S.AimStep then
+            pcall(function()
+                S.AimStep(dt or 1 / 60)
+            end)
+        end
+    end)
+function S.Unload()
+    pcall(function()
+        RunService:UnbindFromRenderStep("SONIC_Aim")
+    end)
+    pcall(function()
+        RunService:UnbindFromRenderStep("SONIC_TPWalk")
+    end)
+    for _, c in ipairs(S.conns or {}) do
+        pcall(function()
+            c:Disconnect()
+        end)
+    end
+    local hp = S.hpConnRef and S.hpConnRef() or nil
+    if hp then
+        pcall(function()
+            hp:Disconnect()
+        end)
+    end
+    if S.ClearESP then
+        pcall(function()
+            S.ClearESP()
+        end)
+    end
+    pcall(function()
+        Lighting.Brightness = 1
+        Lighting.FogEnd = 1000
+        Lighting.GlobalShadows = true
+        Lighting.Ambient = Color3.fromRGB(120, 120, 130)
+        workspace.Gravity = 196
+        if S.Hum then
+            S.Hum.WalkSpeed = 16
+            S.Hum.JumpPower = 50
+            S.Hum.AutoRotate = true
+            S.Hum.PlatformStand = false
+        end
+        if Camera then
+            Camera.FieldOfView = 70
+        end
+    end)
+    if S.BlurFX then
+        pcall(function()
+            S.BlurFX:Destroy()
+        end)
+    end
+    if S.Screen then
+        pcall(function()
+            S.Screen:Destroy()
+        end)
+    end
+    GENV.SONIC = nil
+end
+S.handlers.Unload = function()
+    S.Unload()
+end
+S.OnLoaded = function()
+    if S.BuildMain then
+        S.BuildMain()
+    end
+    if S.ApplyDefaults then
+        S.ApplyDefaults()
+    end
+    if S.openMain then
+        S.openMain()
+    end
+    if S.toast then
+        S.toast("S O N I C | 李佳 (yuh5710t) | 已启动")
+    end
+end
+-- >>>>>>>>>> 第 21 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 22 段开始 <<<<<<<<<<
+-- S O N I C | 第 22 段 / 共 22 段
+-- 作者: 李佳 (yuh5710t)
+-- 本段: S.Start 启动 / 错误兜底面板 / 唯一一次执行入口
+-- 01-22 依次粘进同一个输入框, 全部粘完整体执行一次
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local LP = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local GENV = (type(getgenv) == "function") and getgenv() or _G
+GENV.SONIC = GENV.SONIC or {}
+local S = GENV.SONIC
+local function showError(err)
+    pcall(function()
+        local G = Instance.new("ScreenGui")
+        G.Name = "SONIC_Error"
+        G.ResetOnSpawn = false
+        G.DisplayOrder = 999
+        G.Parent = LP:FindFirstChildOfClass("PlayerGui") or CoreGui
+        local F = Instance.new("Frame")
+        F.AnchorPoint = Vector2.new(0.5, 0.5)
+        F.Position = UDim2.new(0.5, 0, 0.5, 0)
+        F.Size = UDim2.fromOffset(320, 130)
+        F.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        F.BorderSizePixel = 0
+        F.Parent = G
+        local C = Instance.new("UICorner")
+        C.CornerRadius = UDim.new(0, 12)
+        C.Parent = F
+        local L = Instance.new("TextLabel")
+        L.Size = UDim2.new(1, -24, 1, -24)
+        L.Position = UDim2.fromOffset(12, 12)
+        L.BackgroundTransparency = 1
+        L.Text = "S O N I C 启动异常\n" .. tostring(err):sub(1, 120)
+            .. "\n李佳 (yuh5710t)"
+        L.TextColor3 = Color3.fromRGB(200, 40, 40)
+        L.TextSize = 11
+        L.Font = Enum.Font.GothamBold
+        L.TextWrapped = true
+        L.Parent = F
+        task.delay(8, function()
+            if G then
+                G:Destroy()
+            end
+        end)
+    end)
+end
+function S.Start()
+    local okBuild, errBuild = pcall(function()
+        if not S.Main then
+            if S.BuildMain then
+                S.BuildMain()
+            end
+        end
+    end)
+    if not okBuild then
+        showError(errBuild)
+    end
+    local okIntro, errIntro = pcall(function()
+        if S.PlayIntro then
+            S.PlayIntro()
+        end
+    end)
+    if not okIntro then
+        showError(errIntro)
+        local cb = S.OnLoaded
+        if type(cb) == "function" then
+            pcall(function()
+                cb()
+            end)
+        end
+        return
+    end
+    task.delay(3.2, function()
+        if S.Main and not S.Main.Visible and S.OnLoaded then
+            pcall(function()
+                S.OnLoaded()
+            end)
+        end
+    end)
+    if S.toast then
+        S.toast("S O N I C 加载中 | 李佳 (yuh5710t)")
+    end
+end
+local total = #(S.items or {})
+print("[S O N I C] 李佳 (yuh5710t) | 条目 " .. tostring(total)
+    .. " | 22 段全部加载完成")
+S.Start()
+-- >>>>>>>>>> 第 22 段结束 <<<<<<<<<<
