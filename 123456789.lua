@@ -1,2699 +1,2166 @@
--- >>>>>>>>>> 第 01 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 01 / 18 段
--- 基础层 A / 服务 色板 工具函数 逐帧时基
-local Players = game:GetService("Players")
+-- >>>>>>>>>> 第 01 段 / 共 17 段 —— 环境·配置·冷青配色·主题 <<<<<<<<<<
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+local Players      = game:GetService("Players")
+local RunService   = game:GetService("RunService")
+local UIS          = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-local player = Players.LocalPlayer
-local pg = player:WaitForChild("PlayerGui")
-local SKY = 60
-local SEER_CODE = "赛尔号"
-local SEER_REG = "SE-A015"
-local FRAME_STEP = 0.075
-local MAP_RADIUS = 20
+local CoreGui      = game:GetService("CoreGui")
+local Lighting     = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local Stats        = game:GetService("Stats")
+local LP           = Players.LocalPlayer
+local Camera       = workspace.CurrentCamera
 
-
-
-
-
-
-local HULL = Color3.fromRGB(238, 240, 236)
-local PLAT = Color3.fromRGB(196, 204, 214)
-local GOLD = Color3.fromRGB(206, 166, 72)
-local GOLD2 = Color3.fromRGB(240, 206, 112)
-local ICE = Color3.fromRGB(168, 226, 255)
-local CYAN = Color3.fromRGB(0, 206, 232)
-local WARM = Color3.fromRGB(255, 232, 186)
-local DEEP = Color3.fromRGB(30, 34, 58)
-
-
-
-
-
-
-
-local STEEL = Color3.fromRGB(62, 74, 108)
-local STEEL2 = Color3.fromRGB(92, 108, 148)
-local GALAXY = Color3.fromRGB(112, 92, 196)
-local NEBULA = Color3.fromRGB(196, 132, 224)
-local ENGINE = Color3.fromRGB(246, 142, 62)
-local DOOR = Color3.fromRGB(72, 216, 198)
-local OKGREEN = Color3.fromRGB(112, 226, 158)
-local fxFolder = nil
-
-
-
-
-
-
-
-local landFolder = nil
-local homeBase = nil
-local state = "idle"
-local lastHit = -1
-local playTransit
-local playDismiss
-local launchBtn = nil
-local panelStatus = nil
-local doorRow = nil
-local barFill = nil
-
-
-
-
-
-local function now()
-    local ok, v = pcall(function()
-        return os.clock()
-    end)
-    if ok and type(v) == "number" and v > 0 then
-        return v
+local UI_NAME = "DB_Ninja_Prime_V2"
+pcall(function()
+    local pg = LP:FindFirstChildOfClass("PlayerGui")
+    for _, root in ipairs({ pg, CoreGui }) do
+        if root then
+            local old = root:FindFirstChild(UI_NAME)
+            if old then old:Destroy() end
+            local old1 = root:FindFirstChild("DB_Ninja_Prime")
+            if old1 then old1:Destroy() end
+        end
     end
-    return -1
+    RunService:UnbindFromRenderStep("DBPrimeAim")
+end)
+
+local APP = {
+    conns = {}, drawing = {}, esp = {}, quick = {}, stack = {},
+    motionItems = {}, rowSeq = 0, blockHooks = {},
+}
+local renderCategory, runFunc
+APP.Unload = function() end
+APP.Start  = function() end
+APP.toast  = function() end
+
+APP.DrawingOK = false
+pcall(function()
+    local d = Drawing.new("Circle")
+    if d then APP.DrawingOK = true d:Remove() end
+end)
+APP.RenderBackend = APP.DrawingOK and "Drawing" or "GUI"
+
+local CFG = {
+    FOVRadius = 130, SpinSpeed = 55, AimSpeed = 12, AimPause = 0.22,
+    BlueDelta = 0.25, BlueMin = 0.35, MovePx = 2, ScanEvery = 15,
+    DamageWindow = 0.5, Cooldown = 1.8, DodgeMode = 1,
+    DodgePower = 55, DodgeTime = 0.28,
+    BlurSize = 18, OpenTime = 0.72,
+    PanelW = 520, PanelH = 368,
+    IslandW = 226, IslandH = 38,
+    SweepSpeed = 0.11, ParticleCount = 20, GlowPulse = 1.4,
+    Fancy   = false,     -- 华丽层（星尘/扫描线/扫光）默认关，避免糊屏
+    BannerH = 56,        -- 顶部图片横幅高度
+    NavW    = 136,       -- 左侧导航宽
+    StatusH = 34,        -- 底部状态条高
+    Pad     = 12,        -- 8px 栅格基准
+}
+local PHOTO_BG = "https://i.ibb.co/0jvDX1pH/Image-1796451963318-725.jpg"
+local PHOTO_AV = "https://i.ibb.co/W40XmMgR/Image-1796452018363-745.jpg"
+
+-- 深空玻璃 + 电光三色 + 香槟高光
+-- V3：冷青主色 + 雾紫辅色 + 深墨底。去掉荧光粉，避免"免费 UI 库"味。
+local C = {
+ panel  = Color3.fromRGB(255, 255, 255),
+ btn    = Color3.fromRGB(255, 255, 255),
+ text   = Color3.fromRGB(15, 15, 18),
+ light  = Color3.fromRGB(238, 246, 255),
+ dim    = Color3.fromRGB(104, 122, 150),
+ dark   = Color3.fromRGB(8, 14, 28),
+ void   = Color3.fromRGB(5, 10, 20),
+ card   = Color3.fromRGB(12, 22, 40),
+ card2  = Color3.fromRGB(20, 34, 56),
+ line   = Color3.fromRGB(38, 56, 82),
+ accent = Color3.fromRGB(124, 231, 255),   -- ice 主色
+ blue   = Color3.fromRGB(60, 134, 255),
+ mid    = Color3.fromRGB(124, 200, 255),
+ pink   = Color3.fromRGB(185, 140, 255),   -- 收敛为雾紫
+ violet = Color3.fromRGB(139, 108, 255),
+ gold   = Color3.fromRGB(255, 231, 184),
+ good   = Color3.fromRGB(108, 238, 186),
+ warn   = Color3.fromRGB(255, 208, 112),
+ bad    = Color3.fromRGB(255, 116, 132),
+ sub    = Color3.fromRGB(159, 178, 204),
+ ink    = Color3.fromRGB(8, 14, 28),
+ hair   = Color3.fromRGB(190, 214, 240),
+}
+
+local function resolveFont()
+    local ok, f = pcall(function() return Enum.Font.SourceHanSans end)
+    if ok and f then return f end
+    local ok2, g = pcall(function() return Enum.Font.Gotham end)
+    return (ok2 and g) or Enum.Font.Garamond
+end
+local FONT = resolveFont()
+
+local themeClock, gradientRotation = 0, 0
+local activeGradients, labelGradients = {}, {}
+local function themeSeq(t)
+    t = (t or 0) % 3
+    local seg, k = math.floor(t), t - math.floor(t)
+    k = k * k * (3 - 2 * k)
+    local a, b, c
+    if seg == 0 then
+        a = C.accent:Lerp(C.mid, k); b = C.mid:Lerp(C.blue, k); c = C.blue:Lerp(C.violet, k)
+    elseif seg == 1 then
+        a = C.mid:Lerp(C.blue, k); b = C.blue:Lerp(C.violet, k); c = C.violet:Lerp(C.accent, k)
+    else
+        a = C.violet:Lerp(C.accent, k); b = C.accent:Lerp(C.mid, k); c = C.mid:Lerp(C.blue, k)
+    end
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.33, b),
+        ColorSequenceKeypoint.new(0.66, c), ColorSequenceKeypoint.new(1, a) })
+end
+local function makeAnimatedStroke(parent, thickness)
+    local s = Instance.new("UIStroke")
+    s.Thickness = thickness or 2
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    s.Color = Color3.new(1, 1, 1)
+    s.Parent = parent
+    local g = Instance.new("UIGradient")
+    g.Color = themeSeq(themeClock * 0.8)
+    g.Parent = s
+    table.insert(activeGradients, g)
+    return s, g
+end
+local function makeLabelGrad(lbl)
+    local g = Instance.new("UIGradient")
+    g.Color = themeSeq(themeClock * 0.8)
+    g.Parent = lbl
+    table.insert(labelGradients, g)
+    return g
+end
+local function addConn(sig, fn)
+    local c = sig:Connect(fn)
+    table.insert(APP.conns, c)
+    return c
+end
+function APP.addMotion(fn)
+    table.insert(APP.motionItems, fn)
+    return fn
+end
+-- >>>>>>>>>> 第 01 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 02 段 / 共 17 段 —— 视觉工具库·玻璃·单一渐变·双层描边 <<<<<<<<<<
+local function corner(o, px)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, px or 12)
+    c.Parent = o
+    return c
+end
+local function grad(o, a, b, rot)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(1, b) })
+    g.Rotation = rot or 0
+    g.Parent = o
+    return g
+end
+local function softSeq()
+    return NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.5, 0.68),
+        NumberSequenceKeypoint.new(1, 1) })
 end
 
 
+-- 投影层：模拟悬浮阴影
+local function shadow(parent, w, h, x, y, z, r, alpha)
+    local s = Instance.new("Frame")
+    s.AnchorPoint = Vector2.new(0.5, 0.5)
+    s.Position = UDim2.new(0.5, x or 0, 0.5, y or 10)
+    s.Size = UDim2.fromOffset(w, h)
+    s.BackgroundColor3 = C.void
+    s.BackgroundTransparency = alpha or 0.55
+    s.BorderSizePixel = 0
+    s.ZIndex = z or 1
+    s.Parent = parent
+    corner(s, r or 24)
+    return s
+end
 
+-- 玻璃拟态：斜向渐变 + 细亮边 + 顶部高光
+local function applyGlass(f, alpha, z)
+    f.BackgroundColor3 = C.card
+    f.BackgroundTransparency = alpha or 0.22
+    f.BorderSizePixel = 0
+    f.ClipsDescendants = true
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(28, 46, 82)),
+        ColorSequenceKeypoint.new(0.45, Color3.fromRGB(10, 18, 36)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 16, 52)) })
+    g.Rotation = 62
+    g.Parent = f
+    local edge = Instance.new("UIStroke")
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    edge.Thickness = 1
+    edge.Color = Color3.new(1, 1, 1)
+    edge.Transparency = 0.72
+    edge.Parent = f
+    local hi = Instance.new("Frame")
+    hi.Size = UDim2.new(1, 0, 0, 1)
+    hi.Position = UDim2.fromOffset(0, 0)
+    hi.BackgroundColor3 = Color3.new(1, 1, 1)
+    hi.BackgroundTransparency = 0.72
+    hi.BorderSizePixel = 0
+    hi.ZIndex = (z or 6)
+    hi.Parent = f
+    local hg = Instance.new("UIGradient")
+    hg.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, C.accent),
+        ColorSequenceKeypoint.new(0.5, C.gold),
+        ColorSequenceKeypoint.new(1, C.pink) })
+    hg.Parent = hi
+    return g, edge
+end
 
+-- 柔光晕：三层递减圆，模拟辉光
+local function glow(parent, cx, cy, base, color, z)
+    local out = {}
+    for i = 1, 3 do
+        local g = Instance.new("Frame")
+        g.AnchorPoint = Vector2.new(0.5, 0.5)
+        g.Position = UDim2.new(0, cx, 0, cy)
+        g.Size = UDim2.fromOffset(base + i * 22, base + i * 22)
+        g.BackgroundColor3 = color
+        g.BackgroundTransparency = 0.86 + i * 0.035
+        g.BorderSizePixel = 0
+        g.ZIndex = z
+        g.Parent = parent
+        corner(g, 999)
+        out[i] = g
+    end
+    return out
+end
 
+-- 斜向扫光带
+local function sweep(parent, z)
+    local f = Instance.new("Frame")
+    f.AnchorPoint = Vector2.new(0.5, 0.5)
+    f.Position = UDim2.new(-0.25, 0, 0.5, 0)
+    f.Size = UDim2.new(0.22, 0, 1.6, 0)
+    f.BackgroundColor3 = Color3.new(1, 1, 1)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+    f.Rotation = 18
+    f.ZIndex = z
+    f.Parent = parent
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, C.accent),
+        ColorSequenceKeypoint.new(0.5, C.gold),
+        ColorSequenceKeypoint.new(1, C.pink) })
+    g.Transparency = softSeq()
+    g.Rotation = 90
+    g.Parent = f
+    return f
+end
 
-local function tw(obj, goal, dur, style, delay, rev)
+-- 星尘粒子：单个 motion 批量驱动，不新增连接
+local function particles(parent, n, z)
+    local arr = {}
+    math.randomseed(os.clock() * 1000)
+    for i = 1, n do
+        local p = Instance.new("Frame")
+        local sz = 2 + (i % 3)
+        p.AnchorPoint = Vector2.new(0.5, 0.5)
+        p.Size = UDim2.fromOffset(sz, sz)
+        p.BackgroundColor3 = ({ C.accent, C.pink, C.gold, C.light })[i % 4 + 1]
+        p.BackgroundTransparency = 0.55
+        p.BorderSizePixel = 0
+        p.ZIndex = z
+        p.Parent = parent
+        corner(p, 999)
+        arr[i] = { obj = p,
+            x = 0.06 + ((i * 0.137) % 0.88),
+            y = 0.08 + ((i * 0.271) % 0.84),
+            ph = i * 0.7, sp = 0.22 + (i % 5) * 0.045 }
+    end
+    return arr
+end
+
+-- 扫描线
+local function scanlines(parent, n, z)
+    local arr = {}
+    for i = 1, n do
+        local l = Instance.new("Frame")
+        l.Size = UDim2.new(1, 0, 0, 1)
+        l.Position = UDim2.new(0, 0, 0, (i - 1) * 60)
+        l.BackgroundColor3 = C.accent
+        l.BackgroundTransparency = 0.93
+        l.BorderSizePixel = 0
+        l.ZIndex = z
+        l.Parent = parent
+        arr[i] = l
+    end
+    return arr
+end
+
+-- 双层描边：外流动 + 内细亮
+local function doubleStroke(parent, outer)
+    -- 修：两个 UIStroke 都必须显式 Border，否则内层走 Contextual 会渲染异常
+    local s = makeAnimatedStroke(parent, outer or 2.4)
+    s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    local inner = Instance.new("UIStroke")
+    inner.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    inner.Thickness = 0.8
+    inner.Color = C.hair
+    inner.Transparency = 0.72
+    inner.Parent = parent
+    return s, inner
+end
+
+-- 外链 jpg 在 Roblox ImageLabel 里不会直接解码（需 rbxassetid://Decal）。
+-- 调用处一律保留不透明程序化渐变底：图片能显示是加分，不能显示也不花屏。
+local function safeImage(obj, url, alpha)
     pcall(function()
-        local info = TweenInfo.new(dur,
-            style or Enum.EasingStyle.Quart,
-            Enum.EasingDirection.Out, 0, rev or false, delay or 0)
-        TweenService:Create(obj, info, goal):Play()
+        obj.Image = url
+        obj.ImageTransparency = alpha or 0
     end)
 end
 
+-- 单一渐变：杜绝同一 GuiObject 挂两个 UIGradient（V2 的 Veil 就踩了这个坑）
+local function oneGrad(parent, seq, rot, trans)
+    for _, d in ipairs(parent:GetChildren()) do
+        if d:IsA("UIGradient") then d:Destroy() end
+    end
+    local g = Instance.new("UIGradient")
+    g.Color = seq
+    g.Rotation = rot or 0
+    if trans then g.Transparency = trans end
+    g.Parent = parent
+    return g
+end
 
+local function UDM(x, y) return UDim2.fromOffset(x, y) end
+-- >>>>>>>>>> 第 02 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 03 段 / 共 17 段 —— ScreenGui·字体·音效·根节点 <<<<<<<<<<
+local hui
+pcall(function() if type(gethui) == "function" then hui = gethui() end end)
+if not hui then hui = LP:FindFirstChildOfClass("PlayerGui") end
+if not hui then hui = CoreGui end
 
+local Screen = Instance.new("ScreenGui")
+Screen.Name = UI_NAME
+Screen.ResetOnSpawn = false
+Screen.IgnoreGuiInset = true
+Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Screen.DisplayOrder = 100
+Screen.Parent = hui
+APP.Screen = Screen
 
+local function fixText(o)
+    if o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox") then
+        o.TextScaled = false
+        if not o:GetAttribute("BaseTextSize") then
+            o:SetAttribute("BaseTextSize", o.TextSize)
+            o:GetPropertyChangedSignal("TextSize"):Connect(function()
+                local b = o:GetAttribute("BaseTextSize")
+                if b and o.TextSize ~= b then o.TextSize = b end
+            end)
+        end
+    end
+end
+local MASTER_VOLUME = 1.0
+local SFX = {
+    click = { 876939830, 0.80, 0.55 },
+    on    = { 5852470908, 1.10, 0.50 },
+    off   = { 876939830, 1.60, 0.40 },
+    toast = { 9114302479, 1.05, 0.45 },
+    open  = { 5852470908, 0.88, 0.42 },
+    close = { 876939830, 1.30, 0.36 },
+}
+local function sfx(k)
+    local d = SFX[k]; if not d then return end
+    pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://" .. tostring(d[1])
+        s.Volume = d[3] * MASTER_VOLUME
+        s.PlaybackSpeed = d[2]
+        s.Parent = SoundService
+        s:Play()
+        task.delay(4, function() if s then s:Destroy() end end)
+    end)
+end
+local function hookButton(o)
+    if o:IsA("TextButton") or o:IsA("ImageButton") then
+        o.Activated:Connect(function() sfx("click") end)
+    end
+end
 
+local Root = Instance.new("Frame")
+Root.Name = "Root"
+Root.Size = UDim2.fromScale(1, 1)
+Root.BackgroundTransparency = 1
+Root.BorderSizePixel = 0
+Root.Active = false
+Root.Parent = Screen
+APP.Root = Root
+for _, d in ipairs(Screen:GetDescendants()) do fixText(d); hookButton(d) end
+addConn(Screen.DescendantAdded, function(d) fixText(d); hookButton(d) end)
 
+local BlurFX = Instance.new("BlurEffect")
+BlurFX.Name = "DBPrimeBlur"
+BlurFX.Size = 0
+BlurFX.Enabled = false
+BlurFX.Parent = Lighting
+APP.BlurFX = BlurFX
+-- >>>>>>>>>> 第 03 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 04 段 / 共 17 段 —— 顶部Toast堆叠·全局动效主循环 <<<<<<<<<<
+local toastStack = {}
+local TOAST_MAX, TOAST_H = 3, 34
+function APP.toast(text)
+    sfx("toast")
+    local wrap = Instance.new("Frame")
+    wrap.AnchorPoint = Vector2.new(0.5, 0)
+    wrap.Position = UDim2.new(0.5, 0, 0, -60)
+    wrap.Size = UDim2.fromOffset(268, TOAST_H)
+    wrap.BackgroundTransparency = 1
+    wrap.BorderSizePixel = 0
+    wrap.Active = false
+    wrap.ZIndex = 400
+    wrap.Parent = Root
+    local f = Instance.new("Frame")
+    f.Size = UDim2.fromScale(1, 1)
+    f.BackgroundTransparency = 1
+    f.BorderSizePixel = 0
+    f.ZIndex = 401
+    f.Parent = wrap
+    corner(f, 10)
+    applyGlass(f, 0.16, 401)
+    doubleStroke(f, 1.2)
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.fromOffset(3, 18)
+    bar.Position = UDim2.new(0, 9, 0.5, -9)
+    bar.BackgroundColor3 = C.accent
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 403
+    bar.Parent = f
+    corner(bar, 2)
+    grad(bar, C.accent, C.violet, 90)
+    local dot = Instance.new("Frame")
+    dot.AnchorPoint = Vector2.new(0, 0.5)
+    dot.Position = UDim2.new(0, 20, 0.5, 0)
+    dot.Size = UDim2.fromOffset(7, 7)
+    dot.BackgroundColor3 = C.accent
+    dot.BorderSizePixel = 0
+    dot.ZIndex = 403
+    dot.Parent = f
+    corner(dot, 999)
+    local lb = Instance.new("TextLabel")
+    lb.Position = UDM(36, 0)
+    lb.Size = UDim2.new(1, -44, 1, 0)
+    lb.BackgroundTransparency = 1
+    lb.Text = tostring(text)
+    lb.TextColor3 = C.light
+    lb.TextSize = 11
+    lb.Font = FONT
+    lb.TextXAlignment = Enum.TextXAlignment.Left
+    lb.TextYAlignment = Enum.TextYAlignment.Center
+    lb.TextTruncate = Enum.TextTruncate.AtEnd
+    lb.Active = false
+    lb.ZIndex = 403
+    lb.Parent = f
 
-local function put(parent, props)
-    local p = Instance.new("Part")
-    p.Anchored = true
-    p.CastShadow = false
-    p.CanQuery = false
-    p.CanTouch = false
-    p.CanCollide = false
-    for k, v in pairs(props) do p[k] = v end
-    p.Parent = parent
+    table.insert(toastStack, 1, wrap)
+    while #toastStack > TOAST_MAX do
+        local last = table.remove(toastStack)
+        if last then last:Destroy() end
+    end
+    for i, w in ipairs(toastStack) do
+        TweenService:Create(w,
+            TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+            { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
+    end
+    task.delay(2.6, function()
+        local idx
+        for i, w in ipairs(toastStack) do if w == wrap then idx = i break end end
+        if not idx then return end
+        table.remove(toastStack, idx)
+        TweenService:Create(wrap,
+            TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+            { Position = UDim2.new(0.5, 0, 0, -60) }):Play()
+        task.delay(0.3, function() if wrap then wrap:Destroy() end end)
+        for i, w in ipairs(toastStack) do
+            TweenService:Create(w, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { Position = UDim2.new(0.5, 0, 0, 14 + (i - 1) * (TOAST_H + 6)) }):Play()
+        end
+    end)
+end
+
+APP.FPS, APP.PING = 0, 0
+local fpsAcc, fpsFrames, pingAcc, pingItem = 0, 0, 1, nil
+local motionClock = 0
+addConn(RunService.RenderStepped, function(dt)
+    themeClock += dt
+    motionClock += dt
+    gradientRotation = (gradientRotation + 120 * dt) % 360
+    local seq = themeSeq(themeClock * 0.7)
+    local off = math.sin(themeClock * 0.9) * 0.07
+    local drift = math.cos(themeClock * 0.7) * 0.03
+    for i = #activeGradients, 1, -1 do
+        local g = activeGradients[i]
+        if g and g.Parent then
+            g.Color = seq; g.Rotation = gradientRotation; g.Offset = Vector2.new(off, drift)
+        else table.remove(activeGradients, i) end
+    end
+    for i = #labelGradients, 1, -1 do
+        local g = labelGradients[i]
+        if g and g.Parent then g.Color = seq else table.remove(labelGradients, i) end
+    end
+    for _, fn in ipairs(APP.motionItems) do pcall(fn, dt, motionClock) end
+    fpsAcc += dt; fpsFrames += 1
+    if fpsAcc >= 0.75 then
+        APP.FPS = math.floor(fpsFrames / fpsAcc + 0.5); fpsAcc = 0; fpsFrames = 0
+    end
+    pingAcc += dt
+    if pingAcc >= 1 then
+        pingAcc = 0
+        local v = 0
+        pcall(function()
+            if not (pingItem and pingItem.Parent) then
+                local n = Stats:FindFirstChild("Network")
+                local ss = n and n:FindFirstChild("ServerStatsItem")
+                pingItem = ss and ss:FindFirstChild("Data Ping") or nil
+            end
+            if pingItem then v = tonumber(pingItem:GetValue()) or 0 end
+        end)
+        if v <= 0 then pcall(function() v = LP:GetNetworkPing() * 1000 end) end
+        APP.PING = math.floor(v + 0.5)
+    end
+end)
+-- >>>>>>>>>> 第 04 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 05 段 / 共 17 段 —— 灵动岛·头像环·底部流光·状态灯 <<<<<<<<<<
+-- 岛底一层极弱 halo + 一条流动细线（V2 三层大光晕太糊）
+local IslandHalo = Instance.new("Frame")
+IslandHalo.AnchorPoint = Vector2.new(0.5, 0)
+IslandHalo.Position = UDim2.new(0.5, 0, 0, 10)
+IslandHalo.Size = UDim2.fromOffset(CFG.IslandW + 16, CFG.IslandH + 12)
+IslandHalo.BackgroundColor3 = C.blue
+IslandHalo.BackgroundTransparency = 0.9
+IslandHalo.BorderSizePixel = 0
+IslandHalo.ZIndex = 48
+IslandHalo.Parent = Root
+corner(IslandHalo, 999)
+local IslandLine = Instance.new("Frame")
+IslandLine.AnchorPoint = Vector2.new(0.5, 1)
+IslandLine.Size = UDim2.fromOffset(CFG.IslandW - 24, 1)
+IslandLine.BackgroundColor3 = Color3.new(1, 1, 1)
+IslandLine.BackgroundTransparency = 0.35
+IslandLine.BorderSizePixel = 0
+IslandLine.ZIndex = 54
+IslandLine.Parent = Root
+local ilg = Instance.new("UIGradient")
+ilg.Color = themeSeq(0)
+ilg.Parent = IslandLine
+table.insert(activeGradients, ilg)
+APP.addMotion(function(dt, t)
+    local big = (APP.Island and APP.Island.Size.X.Offset or CFG.IslandW) > CFG.IslandW + 12
+    IslandHalo.Visible = not big
+    IslandLine.Visible = not big
+    ilg.Offset = Vector2.new(math.sin(t * 0.8) * 0.4, 0)
+    IslandHalo.BackgroundTransparency = 0.88 + math.sin(t * CFG.GlowPulse) * 0.04
+end)
+
+local Island = Instance.new("Frame")
+Island.Name = "Island"
+Island.AnchorPoint = Vector2.new(0.5, 0)
+Island.Position = UDim2.new(0.5, 0, 0, 14)
+Island.Size = UDim2.fromOffset(CFG.IslandW, CFG.IslandH)
+Island.BackgroundTransparency = 1
+Island.BorderSizePixel = 0
+Island.ZIndex = 50
+Island.Active = true
+Island.Parent = Root
+APP.Island = Island
+local islandCorner = corner(Island, CFG.IslandH / 2)
+local islandStroke, islandInner = doubleStroke(Island, 1.5)
+applyGlass(Island, 0.12, 50)
+
+local IslandInner = Instance.new("CanvasGroup")
+IslandInner.Size = UDim2.fromScale(1, 1)
+IslandInner.BackgroundTransparency = 1
+IslandInner.BorderSizePixel = 0
+IslandInner.GroupTransparency = 0
+IslandInner.ZIndex = 51
+IslandInner.Parent = Island
+APP.IslandInner = IslandInner
+
+local AvRing = Instance.new("Frame")
+AvRing.AnchorPoint = Vector2.new(0, 0.5)
+AvRing.Position = UDim2.new(0, 5, 0.5, 0)
+AvRing.Size = UDim2.fromOffset(28, 28)
+AvRing.BackgroundColor3 = C.card2
+AvRing.BackgroundTransparency = 0.2
+AvRing.BorderSizePixel = 0
+AvRing.ZIndex = 52
+AvRing.Parent = IslandInner
+corner(AvRing, 999)
+makeAnimatedStroke(AvRing, 1.3)
+local IslAv = Instance.new("ImageLabel")
+IslAv.AnchorPoint = Vector2.new(0.5, 0.5)
+IslAv.Position = UDim2.fromScale(0.5, 0.5)
+IslAv.Size = UDim2.fromOffset(22, 22)
+IslAv.BackgroundColor3 = C.card2
+IslAv.BackgroundTransparency = 0
+IslAv.BorderSizePixel = 0
+IslAv.ScaleType = Enum.ScaleType.Crop
+IslAv.ZIndex = 53
+IslAv.Parent = AvRing
+corner(IslAv, 999)
+safeImage(IslAv, PHOTO_AV, 0)
+APP.addMotion(function(dt, t)
+    AvRing.Rotation = (t * 22) % 360
+    IslAv.Rotation = -(t * 22) % 360
+end)
+
+local function islLabel(x, w, txt, size, col)
+    local l = Instance.new("TextLabel")
+    l.AnchorPoint = Vector2.new(0, 0.5)
+    l.Position = UDim2.new(0, x, 0.5, 0)
+    l.Size = UDim2.fromOffset(w, 20)
+    l.BackgroundTransparency = 1
+    l.Text = txt
+    l.TextColor3 = col or C.light
+    l.TextSize = size or 12
+    l.Font = FONT
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.ZIndex = 52
+    l.Parent = IslandInner
+    return l
+end
+local function islDiv(x)
+    local d = Instance.new("Frame")
+    d.AnchorPoint = Vector2.new(0.5, 0.5)
+    d.Position = UDim2.new(0, x, 0.5, 0)
+    d.Size = UDim2.fromOffset(1, 13)
+    d.BackgroundColor3 = C.hair
+    d.BackgroundTransparency = 0.8
+    d.BorderSizePixel = 0
+    d.ZIndex = 52
+    d.Parent = IslandInner
+end
+local StatusDot = Instance.new("Frame")
+StatusDot.AnchorPoint = Vector2.new(0, 0.5)
+StatusDot.Position = UDim2.new(0, 40, 0.5, 0)
+StatusDot.Size = UDim2.fromOffset(6, 6)
+StatusDot.BackgroundColor3 = C.good
+StatusDot.BorderSizePixel = 0
+StatusDot.ZIndex = 53
+StatusDot.Parent = IslandInner
+corner(StatusDot, 999)
+APP.IslName = islLabel(52, 62, "DB UI", 13, C.light)
+makeLabelGrad(APP.IslName)
+islDiv(116)
+APP.IslFps = islLabel(122, 26, "--", 13, C.good)
+islLabel(148, 22, "FPS", 9, C.sub)
+islDiv(174)
+APP.IslPing = islLabel(180, 28, "--", 13, C.good)
+islLabel(208, 20, "ms", 9, C.sub)
+APP.addMotion(function(dt, t)
+    StatusDot.BackgroundTransparency = 0.15 + math.abs(math.sin(t * 2.2)) * 0.55
+    APP.IslFps.Text = tostring(APP.FPS)
+    APP.IslPing.Text = tostring(APP.PING)
+    APP.IslFps.TextColor3 = APP.FPS >= 50 and C.good
+        or (APP.FPS >= 30 and C.warn or C.bad)
+    APP.IslPing.TextColor3 = APP.PING > 0 and APP.PING < 90 and C.good
+        or (APP.PING < 180 and C.warn or C.bad)
+end)
+-- >>>>>>>>>> 第 05 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 06 段 / 共 17 段 —— 主面板·顶部横幅·品牌带·ZIndex重排 <<<<<<<<<<
+-- 投影放到 Root，且随面板显隐（V2 常驻阴影在桌面上是一块灰斑）
+local MainShadow = shadow(Root, CFG.PanelW + 36, CFG.PanelH + 36, 0, 14, 8, 26, 0.6)
+MainShadow.Visible = false
+APP.MainShadow = MainShadow
+
+local Main = Instance.new("Frame")
+Main.Name = "MainPanel"
+Main.AnchorPoint = Vector2.new(0.5, 0.5)
+Main.Position = UDim2.new(0.5, 0, 0.5, 0)
+Main.Size = UDim2.fromOffset(CFG.PanelW, CFG.PanelH)
+Main.BackgroundColor3 = C.ink
+Main.BackgroundTransparency = 0
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Visible = false
+Main.Active = true
+Main.ZIndex = 10
+Main.Parent = Root
+APP.Main = Main
+corner(Main, 20)
+doubleStroke(Main, 2.2)
+
+-- ===== 顶部图片横幅：程序化渐变打底，图片只是加分项 =====
+local Banner = Instance.new("Frame")
+Banner.Name = "Banner"
+Banner.Size = UDim2.new(1, 0, 0, CFG.BannerH)
+Banner.BackgroundColor3 = Color3.new(1, 1, 1)
+Banner.BackgroundTransparency = 0
+Banner.BorderSizePixel = 0
+Banner.ZIndex = 1
+Banner.Parent = Main
+oneGrad(Banner, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 34, 66)),
+    ColorSequenceKeypoint.new(0.45, Color3.fromRGB(24, 26, 62)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(42, 22, 66)) }), 12)
+local BannerImg = Instance.new("ImageLabel")
+BannerImg.Size = UDim2.fromScale(1, 1)
+BannerImg.BackgroundTransparency = 1
+BannerImg.BorderSizePixel = 0
+BannerImg.ScaleType = Enum.ScaleType.Crop
+BannerImg.ImageTransparency = 0.42
+BannerImg.ZIndex = 2
+BannerImg.Parent = Banner
+safeImage(BannerImg, PHOTO_BG, 0.42)
+local BannerShade = Instance.new("Frame")
+BannerShade.Size = UDim2.fromScale(1, 1)
+BannerShade.BackgroundColor3 = C.void
+BannerShade.BackgroundTransparency = 0.28
+BannerShade.BorderSizePixel = 0
+BannerShade.ZIndex = 3
+BannerShade.Parent = Banner
+local BannerLine = Instance.new("Frame")
+BannerLine.AnchorPoint = Vector2.new(0, 1)
+BannerLine.Position = UDim2.new(0, 0, 1, 0)
+BannerLine.Size = UDim2.new(1, 0, 0, 1)
+BannerLine.BackgroundColor3 = Color3.new(1, 1, 1)
+BannerLine.BackgroundTransparency = 0.3
+BannerLine.BorderSizePixel = 0
+BannerLine.ZIndex = 4
+BannerLine.Parent = Banner
+grad(BannerLine, C.accent, C.violet, 0)
+
+-- 全屏极弱底：单一 UIGradient（修 V2 同对象双渐变冲突）
+local Veil = Instance.new("Frame")
+Veil.Name = "MainVeil"
+Veil.Size = UDim2.fromScale(1, 1)
+Veil.BackgroundColor3 = C.void
+Veil.BackgroundTransparency = 0.62
+Veil.BorderSizePixel = 0
+Veil.ZIndex = 3
+Veil.Parent = Main
+oneGrad(Veil, ColorSequence.new({
+    ColorSequenceKeypoint.new(0, C.ink),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 18, 38)) }), 90)
+
+-- 单层柔光：放在遮罩之上（V2 放 z=2 被 z=3 的遮罩吃掉，白做）
+local edgeGlow = glow(Main, CFG.PanelW / 2, CFG.PanelH * 0.62,
+    CFG.PanelW - 120, C.violet, 4)
+
+-- 华丽层：默认关，不动就干净；开了也不叠在文字上
+local dust = particles(Main, CFG.ParticleCount, 5)
+local lines = scanlines(Main, 7, 5)
+local sweepF = sweep(Main, 6)
+for _, p in ipairs(dust) do p.obj.Visible = CFG.Fancy end
+for _, l in ipairs(lines) do l.Visible = CFG.Fancy end
+sweepF.Visible = CFG.Fancy
+
+local topHi = Instance.new("Frame")
+topHi.Size = UDim2.new(1, 0, 0, 1)
+topHi.BackgroundColor3 = Color3.new(1, 1, 1)
+topHi.BackgroundTransparency = 0.45
+topHi.BorderSizePixel = 0
+topHi.ZIndex = 7
+topHi.Parent = Main
+grad(topHi, C.accent, C.violet, 0)
+local bottomRef = Instance.new("Frame")
+bottomRef.AnchorPoint = Vector2.new(0, 1)
+bottomRef.Position = UDim2.new(0, 0, 1, 0)
+bottomRef.Size = UDim2.new(1, 0, 0, 42)
+bottomRef.BackgroundColor3 = Color3.new(1, 1, 1)
+bottomRef.BackgroundTransparency = 0
+bottomRef.BorderSizePixel = 0
+bottomRef.ZIndex = 7
+bottomRef.Parent = Main
+local brg = Instance.new("UIGradient")
+brg.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, C.void), ColorSequenceKeypoint.new(1, C.accent) })
+brg.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+brg.Rotation = 90
+brg.Parent = bottomRef
+
+APP.addMotion(function(dt, t)
+    MainShadow.Visible = Main.Visible
+    MainShadow.Size = UDim2.fromOffset(Main.Size.X.Offset + 36, Main.Size.Y.Offset + 36)
+    BannerImg.ImageTransparency = 0.40 + math.sin(t * 0.35) * 0.05
+    BannerLine.BackgroundTransparency = 0.28 + math.sin(t * 1.4) * 0.14
+    topHi.BackgroundTransparency = 0.42 + math.sin(t * 1.2) * 0.18
+    for i, g in ipairs(edgeGlow) do
+        g.BackgroundTransparency = 0.91 + i * 0.02 + math.sin(t * 0.7 + i) * 0.02
+    end
+    if CFG.Fancy then
+        sweepF.Position = UDim2.new(-0.3 + ((t * CFG.SweepSpeed) % 1.6), 0, 0.5, 0)
+        for i, p in ipairs(dust) do
+            p.obj.Position = UDim2.fromScale(
+                p.x + math.sin(t * p.sp + p.ph) * 0.012,
+                p.y + math.cos(t * p.sp * 0.8 + p.ph) * 0.02)
+            p.obj.BackgroundTransparency = 0.45 + math.sin(t * 1.6 + p.ph) * 0.28
+        end
+        for i, l in ipairs(lines) do
+            l.Position = UDim2.new(0, 0, 0, ((t * 22 + i * 62) % (CFG.PanelH + 60)) - 30)
+        end
+    end
+end)
+
+-- ===== 内容层 =====
+local MainContent = Instance.new("Frame")
+MainContent.Size = UDim2.fromScale(1, 1)
+MainContent.BackgroundTransparency = 1
+MainContent.BorderSizePixel = 0
+MainContent.ZIndex = 10
+MainContent.Parent = Main
+
+local Brand = Instance.new("TextLabel")
+Brand.Position = UDM(16, CFG.BannerH + 10)
+Brand.Size = UDim2.fromOffset(240, 22)
+Brand.BackgroundTransparency = 1
+Brand.Text = "DB UI  ·  PRIME"
+Brand.TextColor3 = C.light
+Brand.TextSize = 17
+Brand.Font = FONT
+Brand.TextXAlignment = Enum.TextXAlignment.Left
+Brand.ZIndex = 11
+Brand.Parent = MainContent
+makeLabelGrad(Brand)
+local SubTitle = Instance.new("TextLabel")
+SubTitle.Position = UDM(16, CFG.BannerH + 32)
+SubTitle.Size = UDim2.fromOffset(300, 12)
+SubTitle.BackgroundTransparency = 1
+SubTitle.Text = "155 项  /  14 类  ·  仅自己的测试地图"
+SubTitle.TextColor3 = C.sub
+SubTitle.TextSize = 9
+SubTitle.Font = FONT
+SubTitle.TextXAlignment = Enum.TextXAlignment.Left
+SubTitle.ZIndex = 11
+SubTitle.Parent = MainContent
+local TitleLine = Instance.new("Frame")
+TitleLine.Position = UDM(16, CFG.BannerH + 48)
+TitleLine.Size = UDim2.new(1, -32, 0, 1)
+TitleLine.BackgroundColor3 = Color3.new(1, 1, 1)
+TitleLine.BackgroundTransparency = 0.5
+TitleLine.BorderSizePixel = 0
+TitleLine.ZIndex = 11
+TitleLine.Parent = MainContent
+grad(TitleLine, C.accent, C.violet, 0)
+
+local MinusCircle = Instance.new("TextButton")
+MinusCircle.AnchorPoint = Vector2.new(1, 0)
+MinusCircle.Position = UDim2.new(1, -12, 0, CFG.BannerH + 10)
+MinusCircle.Size = UDim2.fromOffset(28, 28)
+MinusCircle.BackgroundColor3 = C.card2
+MinusCircle.BackgroundTransparency = 0.2
+MinusCircle.BorderSizePixel = 0
+MinusCircle.Text = "−"
+MinusCircle.TextColor3 = C.light
+MinusCircle.TextSize = 18
+MinusCircle.Font = FONT
+MinusCircle.AutoButtonColor = false
+MinusCircle.ZIndex = 60
+MinusCircle.Parent = MainContent
+corner(MinusCircle, 999)
+doubleStroke(MinusCircle, 1.3)
+
+-- 侧滑条：parent 改 Root（V2 放在 ClipsDescendants=true 的 Main 内右外侧 → 被裁掉，根本点不到）
+local SideControls = Instance.new("Frame")
+SideControls.AnchorPoint = Vector2.new(0, 0.5)
+SideControls.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
+SideControls.BackgroundTransparency = 1
+SideControls.BorderSizePixel = 0
+SideControls.Visible = false
+SideControls.ZIndex = 30
+SideControls.Parent = Root
+APP.SideControls = SideControls
+local SwipeBar = Instance.new("Frame")
+SwipeBar.Size = UDim2.fromOffset(26, CFG.PanelH - 46)
+SwipeBar.BackgroundColor3 = C.card
+SwipeBar.BackgroundTransparency = 0.25
+SwipeBar.BorderSizePixel = 0
+SwipeBar.Active = true
+SwipeBar.ZIndex = 31
+SwipeBar.Parent = SideControls
+corner(SwipeBar, 13)
+applyGlass(SwipeBar, 0.26, 31)
+doubleStroke(SwipeBar, 1.2)
+local SwipeIcon = Instance.new("TextLabel")
+SwipeIcon.Size = UDim2.fromScale(1, 1)
+SwipeIcon.BackgroundTransparency = 1
+SwipeIcon.Text = "↑"
+SwipeIcon.TextColor3 = C.accent
+SwipeIcon.TextSize = 15
+SwipeIcon.Font = FONT
+SwipeIcon.ZIndex = 32
+SwipeIcon.Parent = SwipeBar
+APP.addMotion(function()
+    SideControls.Visible = Main.Visible
+    local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+        or Vector2.new(900, 600)
+    SideControls.Position = UDim2.new(0.5, Main.Size.X.Offset / 2 + 8, 0.5, 0)
+    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, Main.Size.Y.Offset - 46))
+end)
+-- >>>>>>>>>> 第 06 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 07 段 / 共 17 段 —— 内容骨架·左导航·内容区·底部状态条 <<<<<<<<<<
+local Y0 = CFG.BannerH + 56
+local BODY_H = CFG.PanelH - Y0 - CFG.StatusH - 10
+
+local Sidebar = Instance.new("ScrollingFrame")
+Sidebar.Position = UDM(CFG.Pad, Y0)
+Sidebar.Size = UDim2.fromOffset(CFG.NavW, BODY_H)
+Sidebar.BackgroundTransparency = 1
+Sidebar.BorderSizePixel = 0
+Sidebar.ScrollBarThickness = 2
+Sidebar.ScrollBarImageColor3 = C.accent
+Sidebar.ScrollingEnabled = true
+Sidebar.CanvasSize = UDim2.fromOffset(0, 0)
+Sidebar.ZIndex = 11
+Sidebar.Parent = MainContent
+APP.Sidebar = Sidebar
+local NavRule = Instance.new("Frame")
+NavRule.AnchorPoint = Vector2.new(0, 0.5)
+NavRule.Position = UDim2.new(0, CFG.Pad + CFG.NavW + 7, 0.5, 0)
+NavRule.Size = UDim2.fromOffset(1, BODY_H * 0.86)
+NavRule.BackgroundColor3 = Color3.new(1, 1, 1)
+NavRule.BackgroundTransparency = 0.55
+NavRule.BorderSizePixel = 0
+NavRule.ZIndex = 11
+NavRule.Parent = MainContent
+grad(NavRule, C.accent, C.violet, 90)
+
+local Content = Instance.new("Frame")
+Content.Position = UDM(CFG.Pad + CFG.NavW + 16, Y0)
+Content.Size = UDim2.fromOffset(CFG.PanelW - (CFG.Pad + CFG.NavW + 16) - CFG.Pad, BODY_H)
+Content.BackgroundTransparency = 1
+Content.ZIndex = 11
+Content.Parent = MainContent
+local rows = Instance.new("ScrollingFrame")
+rows.Name = "Rows"
+rows.Size = UDim2.fromScale(1, 1)
+rows.BackgroundTransparency = 1
+rows.BorderSizePixel = 0
+rows.ScrollBarThickness = 3
+rows.ScrollBarImageColor3 = C.accent
+rows.ScrollingEnabled = true
+rows.ZIndex = 11
+rows.Parent = Content
+APP.rows = rows
+-- 修：滚动时收起下拉，否则浮层停在旧坐标
+addConn(rows:GetPropertyChangedSignal("CanvasPosition"), function()
+    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
+end)
+
+-- ===== 底部状态条 =====
+local StatusBar = Instance.new("Frame")
+StatusBar.AnchorPoint = Vector2.new(0, 1)
+StatusBar.Position = UDim2.new(0, 0, 1, 0)
+StatusBar.Size = UDim2.new(1, 0, 0, CFG.StatusH)
+StatusBar.BackgroundColor3 = C.void
+StatusBar.BackgroundTransparency = 0.32
+StatusBar.BorderSizePixel = 0
+StatusBar.ZIndex = 12
+StatusBar.Parent = MainContent
+local sbLine = Instance.new("Frame")
+sbLine.Size = UDim2.new(1, 0, 0, 1)
+sbLine.BackgroundColor3 = Color3.new(1, 1, 1)
+sbLine.BackgroundTransparency = 0.55
+sbLine.BorderSizePixel = 0
+sbLine.ZIndex = 13
+sbLine.Parent = StatusBar
+grad(sbLine, C.accent, C.violet, 0)
+
+local ProfileFrame = Instance.new("Frame")
+ProfileFrame.Position = UDM(CFG.Pad, 3)
+ProfileFrame.Size = UDim2.fromOffset(230, CFG.StatusH - 6)
+ProfileFrame.BackgroundTransparency = 1
+ProfileFrame.ClipsDescendants = true
+ProfileFrame.ZIndex = 13
+ProfileFrame.Parent = StatusBar
+local Avatar = Instance.new("ImageLabel")
+Avatar.AnchorPoint = Vector2.new(0, 0.5)
+Avatar.Position = UDim2.new(0, 2, 0.5, 0)
+Avatar.Size = UDim2.fromOffset(22, 22)
+Avatar.BackgroundColor3 = C.card2
+Avatar.BackgroundTransparency = 0
+Avatar.BorderSizePixel = 0
+Avatar.ScaleType = Enum.ScaleType.Crop
+Avatar.ZIndex = 14
+Avatar.Parent = ProfileFrame
+corner(Avatar, 999)
+makeAnimatedStroke(Avatar, 1.1)
+safeImage(Avatar, PHOTO_AV, 0)
+local NameLabel = Instance.new("TextLabel")
+NameLabel.Position = UDM(30, 2)
+NameLabel.Size = UDim2.fromOffset(190, 14)
+NameLabel.BackgroundTransparency = 1
+NameLabel.Text = "@" .. LP.Name
+NameLabel.TextColor3 = C.light
+NameLabel.TextSize = 11
+NameLabel.Font = FONT
+NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+NameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+NameLabel.ZIndex = 14
+NameLabel.Parent = ProfileFrame
+local RegLabel = Instance.new("TextLabel")
+RegLabel.Position = UDM(30, 16)
+RegLabel.Size = UDim2.fromOffset(190, 11)
+RegLabel.BackgroundTransparency = 1
+RegLabel.Text = "注册 " .. os.date("%Y-%m-%d", os.time() - LP.AccountAge * 86400)
+RegLabel.TextColor3 = C.sub
+RegLabel.TextSize = 8
+RegLabel.Font = FONT
+RegLabel.TextXAlignment = Enum.TextXAlignment.Left
+RegLabel.ZIndex = 14
+RegLabel.Parent = ProfileFrame
+local BackendLabel = Instance.new("TextLabel")
+BackendLabel.AnchorPoint = Vector2.new(1, 0.5)
+BackendLabel.Position = UDim2.new(1, -CFG.Pad, 0.5, 0)
+BackendLabel.Size = UDim2.fromOffset(180, 16)
+BackendLabel.BackgroundTransparency = 1
+BackendLabel.Text = "渲染 " .. APP.RenderBackend .. "  ·  v3.0"
+BackendLabel.TextColor3 = C.sub
+BackendLabel.TextSize = 9
+BackendLabel.Font = FONT
+BackendLabel.TextXAlignment = Enum.TextXAlignment.Right
+BackendLabel.ZIndex = 14
+BackendLabel.Parent = StatusBar
+
+local TopInfoLayer = Instance.new("Frame")
+TopInfoLayer.AnchorPoint = Vector2.new(0.5, 1)
+TopInfoLayer.Size = UDim2.fromOffset(372, 30)
+TopInfoLayer.BackgroundTransparency = 1
+TopInfoLayer.Visible = false
+TopInfoLayer.ZIndex = 40
+TopInfoLayer.Parent = Root
+APP.TopInfo = TopInfoLayer
+local function makeTopPill(text, x, w, r)
+    local p = Instance.new("TextButton")
+    p.Position = UDM(x, 0)
+    p.Size = UDim2.fromOffset(w, 28)
+    p.BackgroundTransparency = 1
+    p.BorderSizePixel = 0
+    p.Text = text
+    p.TextColor3 = C.light
+    p.TextSize = 10
+    p.Font = FONT
+    p.AutoButtonColor = false
+    p.ZIndex = 41
+    p.Parent = TopInfoLayer
+    corner(p, r)
+    applyGlass(p, 0.24, 41)
+    doubleStroke(p, 1.1)
     return p
 end
-
-
-
-
-local function lamp(parent, cf, tint, range, bright, size, delay)
-    local cap = put(parent, {
-        Name = "SeerLamp", Shape = Enum.PartType.Ball,
-        Size = Vector3.new(0.2, 0.2, 0.2), CFrame = cf,
-        Material = Enum.Material.Neon, Color = tint, Transparency = 0.4,
-    })
-    local light = Instance.new("PointLight")
-    light.Color = tint
-    light.Range = range
-    light.Brightness = bright
-    light.Parent = cap
-    tw(cap, { Size = size }, 0.8, Enum.EasingStyle.Elastic, delay or 0.8)
-    return cap
-end
-
-local function fd(n)
-    return n * FRAME_STEP
-end
-local function breath(i, count, wave)
-    local t = i / math.max(count - 1, 1)
-    if wave == 1 then return 0.30 + (t ^ 0.7) * 0.85 end
-    if wave == 2 then return 1.25 + (t ^ 1.4) * 1.05 end
-    return 2.35 + (t ^ 0.55) * 1.15
-end
-
-
-
-
-
-
-local PAL_0 = Color3.fromRGB(40, 60, 90)
-local MAP_STEP_0 = FRAME_STEP * (0 + 1)
-local DECK_Y_0 = MAP_RADIUS + 0 * 2
-local SKY_BAND_0 = SKY + 0 * 3
-local REG_0 = SEER_REG .. "_" .. tostring(0)
-local EDGE_0 = { col = PAL_0, y = DECK_Y_0 }
-local PAL_1 = Color3.fromRGB(48, 66, 94)
-local MAP_STEP_1 = FRAME_STEP * (1 + 1)
-local DECK_Y_1 = MAP_RADIUS + 1 * 2
-local SKY_BAND_1 = SKY + 1 * 3
-local REG_1 = SEER_REG .. "_" .. tostring(1)
--- >>>>>>>>>> 第 01 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 02 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 02 / 18 段
--- 基础层 B / 人物锁 舱室清单 帧表 地图配置
-local function getHRP()
-    local c = player.Character
-    if not c then return nil end
-    return c:FindFirstChild("HumanoidRootPart")
-end
-local function getHum()
-    local c = player.Character
-    if not c then return nil end
-    return c:FindFirstChildOfClass("Humanoid")
-end
-
-
-
-
-
-local function lerpV(a, b, t)
-    return Vector3.new(
-        a.X + (b.X - a.X) * t,
-        a.Y + (b.Y - a.Y) * t,
-        a.Z + (b.Z - a.Z) * t
-    )
-end
-
-
-
-
-
-
-
-
-local function lockPlayer(hrp, hum)
-    pcall(function()
-        if hrp then hrp.Anchored = true end
-        if hum then hum.WalkSpeed = 0; hum.JumpPower = 0 end
-    end)
-end
-local function releasePlayer(hrp, hum)
-    pcall(function()
-        if hrp then hrp.Anchored = false end
-        if hum then hum.WalkSpeed = 16; hum.JumpPower = 50 end
-    end)
-end
-
-
-
-local function eachPart(fn)
-    for _, folder in pairs({ fxFolder, landFolder }) do
-        if folder then
-            pcall(function()
-                for _, o in ipairs(folder:GetDescendants()) do
-                    if o:IsA("BasePart") then fn(o) end
-                end
-            end)
-        end
-    end
-end
-
-
-
-
-local ROOMS = {
-    "船长室", "实验室/精灵中心", "资料室",
-    "瞭望舱", "瞭望露台", "荣誉大厅",
-    "动力室/能源中心", "传送舱", "机械室",
-    "教官办公室", "发明室", "底层走廊",
-    "二层走廊", "能源反应堆", "感应舱门",
-}
-
-
-
-
-
-
-
-
-local DOOR_STATE = {
-    sensor = "待机", auth = "未验证",
-    left = 0, right = 0, frame = 0,
-}
-local FRAMES = {}
-for i = 1, 24 do
-    FRAMES[i] = { index = i, delay = fd(i * 3),
-        label = "FRAME_" .. string.format("%02d", i) }
-end
-
-
-
-
-
-
-local function frameTag(n)
-    local f = FRAMES[((n - 1) % 24) + 1]
-    if not f then return "FRAME_01" end
-    return f.label
-end
-local MAP_CFG = {}
-local ROOM_CFG = { deckY = 12, railR = MAP_RADIUS, sky = SKY, step = FRAME_STEP, col = HULL, edge = GOLD2, solid = true }
-
-
-
-
-
-
-
-
-for i = 1, 15 do
-    MAP_CFG[900 + i] = { room = ROOMS[i],
-        x = math.cos(i) * MAP_RADIUS, y = ROOM_CFG.deckY,
-        z = math.sin(i) * MAP_RADIUS, solid = true }
-end
-
-
-
-
-
-
-
-
-
-
-local function roomAt(i)
-    local r = MAP_CFG[900 + ((i - 1) % 15) + 1]
-    if not r then return ROOM_CFG end
-    return r
-end
-
-
-
-
-
-
-
-
-
-
-MAP_CFG[1000 + 0] = { room = ROOMS[((0) % 15) + 1], r = MAP_RADIUS + 0, solid = true }
-FRAMES[((0) % 24) + 1].delay = fd(0 * 2)
-MAP_CFG[1000 + 1] = { room = ROOMS[((1) % 15) + 1], r = MAP_RADIUS + 1, solid = true }
-FRAMES[((1) % 24) + 1].delay = fd(1 * 2)
-MAP_CFG[1000 + 2] = { room = ROOMS[((2) % 15) + 1], r = MAP_RADIUS + 2, solid = true }
-FRAMES[((2) % 24) + 1].delay = fd(2 * 2)
-MAP_CFG[1000 + 3] = { room = ROOMS[((3) % 15) + 1], r = MAP_RADIUS + 3, solid = true }
-FRAMES[((3) % 24) + 1].delay = fd(3 * 2)
-MAP_CFG[1000 + 4] = { room = ROOMS[((4) % 15) + 1], r = MAP_RADIUS + 4, solid = true }
-FRAMES[((4) % 24) + 1].delay = fd(4 * 2)
-MAP_CFG[1000 + 5] = { room = ROOMS[((5) % 15) + 1], r = MAP_RADIUS + 5, solid = true }
--- >>>>>>>>>> 第 02 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 03 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 03 / 18 段
--- 唯一一段 UI / 高级启动面板(取代圆形按钮)
-local oldGui = pg:FindFirstChild("SeerLaunchGui")
-if oldGui then pcall(function() oldGui:Destroy() end) end
-local gui = Instance.new("ScreenGui")
-gui.Name = "SeerLaunchGui"
-gui.ResetOnSpawn = false
-gui.Parent = pg
-local panel = Instance.new("Frame")
-panel.Name = "LaunchPanel"
-panel.Size = UDim2.fromOffset(300, 350)
-panel.Position = UDim2.new(0.76, 0, 0.5, -175)
-panel.BackgroundColor3 = DEEP
-panel.BackgroundTransparency = 0.12
-panel.Parent = gui
-
-
-local panelCorner = Instance.new("UICorner")
-panelCorner.CornerRadius = UDim.new(0, 14)
-panelCorner.Parent = panel
-local panelStroke = Instance.new("UIStroke")
-panelStroke.Thickness = 2
-panelStroke.Color = GOLD2
-panelStroke.Parent = panel
-local title = Instance.new("TextLabel")
-title.Size = UDim2.fromOffset(280, 34)
-title.Position = UDim2.fromOffset(10, 12)
-title.Text = "赛 尔 号  ·  SE-A015"
-title.TextColor3 = HULL
-title.Font = Enum.Font.GothamBold
-title.TextScaled = true
-title.BackgroundTransparency = 1
-title.Parent = panel
-
-local statusFrame = Instance.new("Frame")
-statusFrame.Name = "SystemGrid"
-statusFrame.Size = UDim2.fromOffset(280, 132)
-statusFrame.Position = UDim2.fromOffset(10, 56)
-statusFrame.BackgroundTransparency = 1
-statusFrame.Parent = panel
-for i = 0, 11 do
-    local light = Instance.new("Frame")
-    light.Name = "Sys" .. string.format("%02d", i + 1)
-    light.Size = UDim2.fromOffset(20, 20)
-    light.Position = UDim2.fromOffset((i % 4) * 70 + 8, math.floor(i / 4) * 42 + 6)
-    light.BackgroundColor3 = OKGREEN
-    light.Parent = statusFrame
-    local lc = Instance.new("UICorner")
-    lc.CornerRadius = UDim.new(0, 6)
-    lc.Parent = light
-    local tag = Instance.new("TextLabel")
-    tag.Size = UDim2.fromOffset(52, 18)
-    tag.Position = UDim2.fromOffset(-2, 22)
-    tag.Text = ROOMS[(i % 15) + 1]
-    tag.TextColor3 = HULL
-    tag.TextScaled = true
-    tag.BackgroundTransparency = 1
-    tag.Parent = light
-end
-
-doorRow = Instance.new("TextLabel")
-doorRow.Name = "DoorRow"
-doorRow.Size = UDim2.fromOffset(280, 22)
-doorRow.Position = UDim2.fromOffset(10, 196)
-doorRow.Text = "感应门  待机 / 身份验证"
-doorRow.TextColor3 = DOOR
-doorRow.Font = Enum.Font.GothamSemibold
-doorRow.TextScaled = true
-doorRow.BackgroundTransparency = 1
-doorRow.Parent = panel
-local barFrame = Instance.new("Frame")
-barFrame.Name = "ProgressBar"
-barFrame.Size = UDim2.fromOffset(280, 12)
-barFrame.Position = UDim2.fromOffset(10, 226)
-barFrame.BackgroundColor3 = STEEL
-barFrame.Parent = panel
-barFill = Instance.new("Frame")
-barFill.Name = "BarFill"
-barFill.Size = UDim2.fromOffset(0, 12)
-barFill.Position = UDim2.fromOffset(0, 0)
-barFill.BackgroundColor3 = CYAN
-barFill.Parent = barFrame
-local barCorner = Instance.new("UICorner")
-barCorner.CornerRadius = UDim.new(0, 4)
-barCorner.Parent = barFrame
-panelStatus = Instance.new("TextLabel")
-panelStatus.Name = "StatusText"
-panelStatus.Size = UDim2.fromOffset(280, 22)
-panelStatus.Position = UDim2.fromOffset(10, 246)
-panelStatus.Text = "系统就绪  ·  等待启动"
-panelStatus.TextColor3 = ICE
-panelStatus.Font = Enum.Font.Gotham
-panelStatus.TextScaled = true
-panelStatus.BackgroundTransparency = 1
-panelStatus.Parent = panel
-launchBtn = Instance.new("TextButton")
-launchBtn.Name = "LaunchButton"
-launchBtn.Size = UDim2.fromOffset(280, 48)
-launchBtn.Position = UDim2.fromOffset(10, 284)
-launchBtn.BackgroundColor3 = CYAN
-launchBtn.Text = "启动"
-launchBtn.TextColor3 = DEEP
-launchBtn.Font = Enum.Font.GothamBold
-launchBtn.TextScaled = true
-launchBtn.Parent = panel
-local btnCorner = Instance.new("UICorner")
-btnCorner.CornerRadius = UDim.new(0, 10)
-btnCorner.Parent = launchBtn
-local btnStroke = Instance.new("UIStroke")
-btnStroke.Thickness = 2
-btnStroke.Color = GOLD2
-btnStroke.Parent = launchBtn
-local sub = Instance.new("TextLabel")
-sub.Size = UDim2.fromOffset(280, 18)
-sub.Position = UDim2.fromOffset(10, 334)
-sub.Text = "首航 · 银河系第三旋臂 帕诺星系"
-sub.TextColor3 = GOLD2
-sub.Font = Enum.Font.Gotham
-sub.TextScaled = true
-sub.BackgroundTransparency = 1
-sub.Parent = panel
-pcall(function()
-    panel.Position = UDim2.new(1.1, 0, 0.5, -175)
-    tw(panel, { Position = UDim2.new(0.76, 0, 0.5, -175) }, 0.9, Enum.EasingStyle.Back, fd(2))
-    barFill.Size = UDim2.fromOffset(0, 12)
-    tw(barFill, { Size = UDim2.fromOffset(280, 12) }, 1.6, Enum.EasingStyle.Quart, fd(8))
-end)
-local function setStatus(s, btn)
-    pcall(function()
-        if panelStatus then panelStatus.Text = s end
-        if launchBtn and btn then launchBtn.Text = btn end
-        if doorRow then doorRow.Text = "感应门  " .. DOOR_STATE.sensor .. " / " .. DOOR_STATE.auth end
-    end)
-end
-local function onTap()
-    local t = now()
-    if lastHit >= 0 and t > lastHit and t - lastHit < 0.35 then return end
-    lastHit = t
-    if state == "shown" then
-        if playDismiss then pcall(playDismiss) else setStatus("缺段: 未贴全 18 段", "缺段") end
-    else
-        if playTransit then pcall(playTransit) else setStatus("缺段: 未贴全 18 段", "缺段") end
-    end
-end
-local function bind(ev)
-    pcall(function() local s = launchBtn[ev]; if s then s:Connect(onTap) end end)
-end
-bind("MouseButton1Click")
--- >>>>>>>>>> 第 03 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 04 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 04 / 18 段
--- 停机与消失 / 全场淡出 真销毁 人回原位
-bind("TouchTap")
-bind("Activated")
-local p0 = nil
-launchBtn.InputBegan:Connect(function(i)
-    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then p0 = i.Position end
-end)
-launchBtn.InputEnded:Connect(function(i)
-    if p0 then
-        local d = i.Position - p0
-        if math.abs(d.X) < 10 and math.abs(d.Y) < 10 then pcall(onTap) end
-        p0 = nil
+local TimePill = makeTopPill("0:00", 0, 66, 10)
+local FpsPill  = makeTopPill("FPS: --", 74, 76, 13)
+local PingPill = makeTopPill("Ping: --", 158, 88, 17)
+local ClearBtn = makeTopPill("清理开关", 254, 118, 11)
+task.spawn(function()
+    while TopInfoLayer and TopInfoLayer.Parent do
+        TimePill.Text = os.date("!%H:%M", os.time() + 8 * 3600)
+        task.wait(1)
     end
 end)
-setStatus("系统就绪  ·  等待启动", "启动")
-
-playDismiss = function()
-    if state ~= "shown" then return end
-    state = "idle"
-    setStatus("系统就绪  ·  等待启动", "启动")
-    pcall(function() barFill.Size = UDim2.fromOffset(0, 12) end)
-    local hrp = getHRP()
-    pcall(function()
-        if hrp and homeBase then
-            hrp.Anchored = true
-            hrp.CFrame = CFrame.new(homeBase, homeBase + Vector3.new(0, 0, -1))
-        end
-    end)
-    local n = 0
-    eachPart(function(o)
-
-        n = n + 1
-        tw(o, { Transparency = 1 }, 0.6, Enum.EasingStyle.Sine, 0.08 + (n % 14) * 0.028)
-    end)
-    if fxFolder and homeBase then
-        local c0 = homeBase + Vector3.new(0, SKY + 8, 0)
-        for i = 0, 11 do
-            local a = (i / 12) * math.pi * 2
-            local p = put(fxFolder, { Name = "SeerFX", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c0), Material = Enum.Material.Glass, Color = i % 2 == 0 and ICE or GOLD2, Transparency = 0.42 })
-            tw(p, { CFrame = CFrame.new(c0 + Vector3.new(math.cos(a) * 34, 8 + (i % 3) * 6, math.sin(a) * 34)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(5, 1.2, 8) }, 0.75, Enum.EasingStyle.Quart, 0.05 + i * 0.02)
-            tw(p, { Transparency = 1 }, 0.6, Enum.EasingStyle.Sine, 0.8)
-        end
-    end
-    pcall(function()
-
-
-        local anchor = Instance.new("Part")
-        anchor.Name = "DismissTimer"
-        anchor.Anchored = true
-        anchor.Transparency = 1
-        anchor.CanCollide = false
-        anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-        if fxFolder then anchor.Parent = fxFolder else anchor.Parent = workspace end
-        local done = TweenService:Create(anchor, TweenInfo.new(0.01, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 1.5), { Size = Vector3.new(0.4, 0.4, 0.4) })
-        if done.Completed then
-            pcall(function()
-                done.Completed:Connect(function()
-                    releasePlayer(getHRP(), getHum())
-                    pcall(function() if fxFolder then fxFolder:Destroy() end end)
-                    pcall(function() if landFolder then landFolder:Destroy() end end)
-
-                    fxFolder = nil
-                    landFolder = nil
-                end)
-            end)
-        end
-        done:Play()
-    end)
-end
-local function resetDoor()
-    DOOR_STATE.sensor = "待机"
-    DOOR_STATE.auth = "未验证"
-    DOOR_STATE.left = 0
-    DOOR_STATE.right = 0
-    DOOR_STATE.frame = 0
-end
-pcall(resetDoor)
-
-local function selfCheck0(n)
-    local idx = ((n + 0) % 15) + 1
-    DOOR_STATE.frame = fd(n * 2)
-    return ROOMS[idx]
-end
-pcall(function() selfCheck0(1) end)
-
-
-
-
-
-
-
-
-
-local function selfCheck1(n)
-    local idx = ((n + 1) % 15) + 1
-    DOOR_STATE.frame = fd(n * 2)
-    return ROOMS[idx]
-end
-pcall(function() selfCheck1(2) end)
-
-
-
-
-
-
-
-
-
-local function selfCheck2(n)
-    local idx = ((n + 2) % 15) + 1
-    DOOR_STATE.frame = fd(n * 2)
-    return ROOMS[idx]
-end
-pcall(function() selfCheck2(3) end)
-
-
-
-
-
-
-
-
-
-local function selfCheck3(n)
-    local idx = ((n + 3) % 15) + 1
-    DOOR_STATE.frame = fd(n * 2)
-    return ROOMS[idx]
-end
-pcall(function() selfCheck3(4) end)
-
-
-
-
-
-
-
-
-
-local CFG_4_0 = { seg = 4, idx = 0, sky = SKY, step = 0 * FRAME_STEP }
-local CFG_4_1 = { seg = 4, idx = 1, sky = SKY, step = 1 * FRAME_STEP }
-local CFG_4_2 = { seg = 4, idx = 2, sky = SKY, step = 2 * FRAME_STEP }
-local CFG_4_3 = { seg = 4, idx = 3, sky = SKY, step = 3 * FRAME_STEP }
-local CFG_4_4 = { seg = 4, idx = 4, sky = SKY, step = 4 * FRAME_STEP }
-local CFG_4_5 = { seg = 4, idx = 5, sky = SKY, step = 5 * FRAME_STEP }
-local CFG_4_6 = { seg = 4, idx = 6, sky = SKY, step = 6 * FRAME_STEP }
-local CFG_4_7 = { seg = 4, idx = 7, sky = SKY, step = 7 * FRAME_STEP }
-local CFG_4_8 = { seg = 4, idx = 8, sky = SKY, step = 8 * FRAME_STEP }
--- >>>>>>>>>> 第 04 段结束 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 05 / 18 段
--- 银河系·高空地图 / 首航 银河系第三旋臂帕诺星系 / 全船悬于 SKY=60
-local function seer_05_galaxy(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_银河系·高空地图01", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = GALAXY, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(27.9, 10, 45.0)) * CFrame.Angles(0, -0.95, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Back, fd(12))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(27.9, 10, 45.0)) * CFrame.Angles(0, -0.95, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(13))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(27.9, 10, 45.0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(14))
-    local cfg1 = { room = ROOMS[((5 + 1) % 15) + 1], frame = 12, r = 52.9 }
-    FRAMES[(math.floor(12 / 3) % 24) + 1].delay = fd(14)
-    FRAMES[(math.floor(12 / 3) % 24) + 1].label = "SEER_05_" .. tostring(1)
-    DOOR_STATE.frame = fd(12)
-    MAP_CFG[5 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_银河系·高空地图02", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-8.8, 14, 59.3)) * CFrame.Angles(0, -1.735, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Sine, fd(15))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-8.8, 14, 59.3)) * CFrame.Angles(0, -1.735, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(16))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-8.8, 14, 59.3) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(17))
-    local cfg2 = { room = ROOMS[((5 + 2) % 15) + 1], frame = 15, r = 59.9 }
-    FRAMES[(math.floor(15 / 3) % 24) + 1].delay = fd(17)
-    FRAMES[(math.floor(15 / 3) % 24) + 1].label = "SEER_05_" .. tostring(2)
-    DOOR_STATE.frame = fd(15)
-    MAP_CFG[5 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_银河系·高空地图03", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Marble, Color = NEBULA, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-48.8, 18, 40.9)) * CFrame.Angles(0, -2.521, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Quart, fd(18))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-48.8, 18, 40.9)) * CFrame.Angles(0, -2.521, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(19))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-48.8, 18, 40.9) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(20))
-    local cfg3 = { room = ROOMS[((5 + 3) % 15) + 1], frame = 18, r = 63.7 }
-    FRAMES[(math.floor(18 / 3) % 24) + 1].delay = fd(20)
-    FRAMES[(math.floor(18 / 3) % 24) + 1].label = "SEER_05_" .. tostring(3)
-    DOOR_STATE.frame = fd(18)
-    MAP_CFG[5 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_银河系·高空地图04", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-47.4, 22, -1.9)) * CFrame.Angles(0, -3.306, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(21))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-47.4, 22, -1.9)) * CFrame.Angles(0, -3.306, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(22))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-47.4, 22, -1.9) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(23))
-    local cfg4 = { room = ROOMS[((5 + 4) % 15) + 1], frame = 21, r = 47.4 }
-    FRAMES[(math.floor(21 / 3) % 24) + 1].delay = fd(23)
-    FRAMES[(math.floor(21 / 3) % 24) + 1].label = "SEER_05_" .. tostring(4)
-    DOOR_STATE.frame = fd(21)
-    MAP_CFG[5 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_银河系·高空地图05", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Glass, Color = GALAXY, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(-31.4, 10, -37.9)) * CFrame.Angles(0, -4.092, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Bounce, fd(24))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(-31.4, 10, -37.9)) * CFrame.Angles(0, -4.092, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(25))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(-31.4, 10, -37.9) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(26))
-    local cfg5 = { room = ROOMS[((5 + 5) % 15) + 1], frame = 24, r = 49.2 }
-    FRAMES[(math.floor(24 / 3) % 24) + 1].delay = fd(26)
-    FRAMES[(math.floor(24 / 3) % 24) + 1].label = "SEER_05_" .. tostring(5)
-    DOOR_STATE.frame = fd(24)
-    MAP_CFG[5 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_银河系·高空地图06", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(9.8, 14, -53.2)) * CFrame.Angles(0, -4.877, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Back, fd(27))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(9.8, 14, -53.2)) * CFrame.Angles(0, -4.877, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(28))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(9.8, 14, -53.2) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(29))
-    local cfg6 = { room = ROOMS[((5 + 6) % 15) + 1], frame = 27, r = 54.1 }
-    FRAMES[(math.floor(27 / 3) % 24) + 1].delay = fd(29)
-    FRAMES[(math.floor(27 / 3) % 24) + 1].label = "SEER_05_" .. tostring(6)
-    DOOR_STATE.frame = fd(27)
-    MAP_CFG[5 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_银河系·高空地图07", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Marble, Color = NEBULA, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(39.0, 18, -21.9)) * CFrame.Angles(0, -5.662, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Sine, fd(30))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(39.0, 18, -21.9)) * CFrame.Angles(0, -5.662, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(31))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(39.0, 18, -21.9) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(32))
-    local cfg7 = { room = ROOMS[((5 + 7) % 15) + 1], frame = 30, r = 44.7 }
-    FRAMES[(math.floor(30 / 3) % 24) + 1].delay = fd(32)
-    FRAMES[(math.floor(30 / 3) % 24) + 1].label = "SEER_05_" .. tostring(7)
-    DOOR_STATE.frame = fd(30)
-    MAP_CFG[5 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_银河系·高空地图08", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(53.3, 22, 14.8)) * CFrame.Angles(0, -6.448, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Quart, fd(33))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(53.3, 22, 14.8)) * CFrame.Angles(0, -6.448, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(34))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(53.3, 22, 14.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(35))
-    local cfg8 = { room = ROOMS[((5 + 8) % 15) + 1], frame = 33, r = 55.3 }
-    FRAMES[(math.floor(33 / 3) % 24) + 1].delay = fd(35)
-    FRAMES[(math.floor(33 / 3) % 24) + 1].label = "SEER_05_" .. tostring(8)
-    DOOR_STATE.frame = fd(33)
-    MAP_CFG[5 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = GALAXY, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 92, 92) }, 0.9, Enum.EasingStyle.Bounce, fd(12))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = ICE, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 46, 2, math.sin(a) * 46)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(12 + i))
-        MAP_CFG[5 * 128 + i] = { r = 46, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 18, 0)), NEBULA, 48, 1.2, Vector3.new(3, 3, 3), fd(20))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 15, -46)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(24))
-    MAP_CFG[5 * 256] = { room = ROOMS[((5 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(12 / 3) % 24) + 1].label = "MAP_05"
-    DOOR_STATE.left = 46
-    DOOR_STATE.right = 10
-end
--- >>>>>>>>>> 第 05 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 06 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 06 / 18 段
--- 主船体·碟形主舱 / 总长530米 最大宽度370米 全高450米
-local function seer_06_hull(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_主船体·碟形主舱01", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(12.5, 6, 27.3)) * CFrame.Angles(0, -1.14, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Sine, fd(24))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(12.5, 6, 27.3)) * CFrame.Angles(0, -1.14, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(25))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(12.5, 6, 27.3) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(26))
-    local cfg1 = { room = ROOMS[((6 + 1) % 15) + 1], frame = 24, r = 30.0 }
-    FRAMES[(math.floor(24 / 3) % 24) + 1].delay = fd(26)
-    FRAMES[(math.floor(24 / 3) % 24) + 1].label = "SEER_06_" .. tostring(1)
-    DOOR_STATE.frame = fd(24)
-    MAP_CFG[6 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_主船体·碟形主舱02", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = STEEL2, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-12.5, 10, 33.8)) * CFrame.Angles(0, -1.925, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Quart, fd(27))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-12.5, 10, 33.8)) * CFrame.Angles(0, -1.925, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(28))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-12.5, 10, 33.8) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(29))
-    local cfg2 = { room = ROOMS[((6 + 2) % 15) + 1], frame = 27, r = 36.0 }
-    FRAMES[(math.floor(27 / 3) % 24) + 1].delay = fd(29)
-    FRAMES[(math.floor(27 / 3) % 24) + 1].label = "SEER_06_" .. tostring(2)
-    DOOR_STATE.frame = fd(27)
-    MAP_CFG[6 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_主船体·碟形主舱03", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Metal, Color = STEEL2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = STEEL2, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-38.2, 14, 17.5)) * CFrame.Angles(0, -2.711, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Elastic, fd(30))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-38.2, 14, 17.5)) * CFrame.Angles(0, -2.711, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(31))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-38.2, 14, 17.5) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(32))
-    local cfg3 = { room = ROOMS[((6 + 3) % 15) + 1], frame = 30, r = 42.0 }
-    FRAMES[(math.floor(30 / 3) % 24) + 1].delay = fd(32)
-    FRAMES[(math.floor(30 / 3) % 24) + 1].label = "SEER_06_" .. tostring(3)
-    DOOR_STATE.frame = fd(30)
-    MAP_CFG[6 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_主船体·碟形主舱04", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Glass, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-28.1, 18, -10.4)) * CFrame.Angles(0, -3.496, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Bounce, fd(33))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-28.1, 18, -10.4)) * CFrame.Angles(0, -3.496, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(34))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-28.1, 18, -10.4) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(35))
-    local cfg4 = { room = ROOMS[((6 + 4) % 15) + 1], frame = 33, r = 30.0 }
-    FRAMES[(math.floor(33 / 3) % 24) + 1].delay = fd(35)
-    FRAMES[(math.floor(33 / 3) % 24) + 1].label = "SEER_06_" .. tostring(4)
-    DOOR_STATE.frame = fd(33)
-    MAP_CFG[6 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_主船体·碟形主舱05", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(-15.0, 6, -32.7)) * CFrame.Angles(0, -4.282, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Back, fd(36))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(-15.0, 6, -32.7)) * CFrame.Angles(0, -4.282, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(37))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(-15.0, 6, -32.7) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(38))
-    local cfg5 = { room = ROOMS[((6 + 5) % 15) + 1], frame = 36, r = 36.0 }
-    FRAMES[(math.floor(36 / 3) % 24) + 1].delay = fd(38)
-    FRAMES[(math.floor(36 / 3) % 24) + 1].label = "SEER_06_" .. tostring(5)
-    DOOR_STATE.frame = fd(36)
-    MAP_CFG[6 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_主船体·碟形主舱06", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = STEEL2, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(14.6, 10, -39.4)) * CFrame.Angles(0, -5.067, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Sine, fd(39))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(14.6, 10, -39.4)) * CFrame.Angles(0, -5.067, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(40))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(14.6, 10, -39.4) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(41))
-    local cfg6 = { room = ROOMS[((6 + 6) % 15) + 1], frame = 39, r = 42.0 }
-    FRAMES[(math.floor(39 / 3) % 24) + 1].delay = fd(41)
-    FRAMES[(math.floor(39 / 3) % 24) + 1].label = "SEER_06_" .. tostring(6)
-    DOOR_STATE.frame = fd(39)
-    MAP_CFG[6 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_主船体·碟形主舱07", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Metal, Color = STEEL2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = STEEL2, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(27.3, 14, -12.5)) * CFrame.Angles(0, -5.852, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Quart, fd(42))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(27.3, 14, -12.5)) * CFrame.Angles(0, -5.852, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(43))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(27.3, 14, -12.5) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(44))
-    local cfg7 = { room = ROOMS[((6 + 7) % 15) + 1], frame = 42, r = 30.0 }
-    FRAMES[(math.floor(42 / 3) % 24) + 1].delay = fd(44)
-    FRAMES[(math.floor(42 / 3) % 24) + 1].label = "SEER_06_" .. tostring(7)
-    DOOR_STATE.frame = fd(42)
-    MAP_CFG[6 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_主船体·碟形主舱08", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Glass, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(33.8, 18, 12.5)) * CFrame.Angles(0, -6.638, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(45))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(33.8, 18, 12.5)) * CFrame.Angles(0, -6.638, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(46))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(33.8, 18, 12.5) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(47))
-    local cfg8 = { room = ROOMS[((6 + 8) % 15) + 1], frame = 45, r = 36.0 }
-    FRAMES[(math.floor(45 / 3) % 24) + 1].delay = fd(47)
-    FRAMES[(math.floor(45 / 3) % 24) + 1].label = "SEER_06_" .. tostring(8)
-    DOOR_STATE.frame = fd(45)
-    MAP_CFG[6 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = HULL, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 52, 52) }, 0.9, Enum.EasingStyle.Bounce, fd(24))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = PLAT, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 26, 2, math.sin(a) * 26)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(24 + i))
-        MAP_CFG[6 * 128 + i] = { r = 26, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 14, 0)), STEEL2, 48, 1.2, Vector3.new(3, 3, 3), fd(32))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = STEEL2, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 11, -26)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(36))
-    MAP_CFG[6 * 256] = { room = ROOMS[((6 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(24 / 3) % 24) + 1].label = "MAP_06"
-    DOOR_STATE.left = 26
-    DOOR_STATE.right = 6
-end
--- >>>>>>>>>> 第 06 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 07 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 07 / 18 段
--- 装甲板·舷号·舷窗 / 飞船登记号 SE-A015 / 能源收集船 科考船
-local function seer_07_armor(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗01", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(9.5, 14, 41.8)) * CFrame.Angles(0, -1.33, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Quart, fd(36))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(9.5, 14, 41.8)) * CFrame.Angles(0, -1.33, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(37))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(9.5, 14, 41.8) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(38))
-    local cfg1 = { room = ROOMS[((7 + 1) % 15) + 1], frame = 36, r = 42.9 }
-    FRAMES[(math.floor(36 / 3) % 24) + 1].delay = fd(38)
-    FRAMES[(math.floor(36 / 3) % 24) + 1].label = "SEER_07_" .. tostring(1)
-    DOOR_STATE.frame = fd(36)
-    MAP_CFG[7 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗02", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Metal, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-23.8, 18, 42.3)) * CFrame.Angles(0, -2.115, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(39))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-23.8, 18, 42.3)) * CFrame.Angles(0, -2.115, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(40))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-23.8, 18, 42.3) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(41))
-    local cfg2 = { room = ROOMS[((7 + 2) % 15) + 1], frame = 39, r = 48.5 }
-    FRAMES[(math.floor(39 / 3) % 24) + 1].delay = fd(41)
-    FRAMES[(math.floor(39 / 3) % 24) + 1].label = "SEER_07_" .. tostring(2)
-    DOOR_STATE.frame = fd(39)
-    MAP_CFG[7 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗03", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Glass, Color = STEEL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-50.5, 22, 15.4)) * CFrame.Angles(0, -2.901, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Bounce, fd(42))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-50.5, 22, 15.4)) * CFrame.Angles(0, -2.901, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(43))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-50.5, 22, 15.4) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(44))
-    local cfg3 = { room = ROOMS[((7 + 3) % 15) + 1], frame = 42, r = 52.8 }
-    FRAMES[(math.floor(42 / 3) % 24) + 1].delay = fd(44)
-    FRAMES[(math.floor(42 / 3) % 24) + 1].label = "SEER_07_" .. tostring(3)
-    DOOR_STATE.frame = fd(42)
-    MAP_CFG[7 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗04", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-34.2, 26, -17.7)) * CFrame.Angles(0, -3.686, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Back, fd(45))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-34.2, 26, -17.7)) * CFrame.Angles(0, -3.686, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(46))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-34.2, 26, -17.7) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(47))
-    local cfg4 = { room = ROOMS[((7 + 4) % 15) + 1], frame = 45, r = 38.5 }
-    FRAMES[(math.floor(45 / 3) % 24) + 1].delay = fd(47)
-    FRAMES[(math.floor(45 / 3) % 24) + 1].label = "SEER_07_" .. tostring(4)
-    DOOR_STATE.frame = fd(45)
-    MAP_CFG[7 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗05", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(-11.0, 14, -41.7)) * CFrame.Angles(0, -4.472, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Sine, fd(48))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(-11.0, 14, -41.7)) * CFrame.Angles(0, -4.472, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(49))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(-11.0, 14, -41.7) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(50))
-    local cfg5 = { room = ROOMS[((7 + 5) % 15) + 1], frame = 48, r = 43.1 }
-    FRAMES[(math.floor(48 / 3) % 24) + 1].delay = fd(50)
-    FRAMES[(math.floor(48 / 3) % 24) + 1].label = "SEER_07_" .. tostring(5)
-    DOOR_STATE.frame = fd(48)
-    MAP_CFG[7 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗06", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Metal, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(26.9, 18, -41.5)) * CFrame.Angles(0, -5.257, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Quart, fd(51))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(26.9, 18, -41.5)) * CFrame.Angles(0, -5.257, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(52))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(26.9, 18, -41.5) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(53))
-    local cfg6 = { room = ROOMS[((7 + 6) % 15) + 1], frame = 51, r = 49.5 }
-    FRAMES[(math.floor(51 / 3) % 24) + 1].delay = fd(53)
-    FRAMES[(math.floor(51 / 3) % 24) + 1].label = "SEER_07_" .. tostring(6)
-    DOOR_STATE.frame = fd(51)
-    MAP_CFG[7 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗07", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Glass, Color = STEEL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(38.8, 22, -6.5)) * CFrame.Angles(0, -6.042, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(54))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(38.8, 22, -6.5)) * CFrame.Angles(0, -6.042, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(55))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(38.8, 22, -6.5) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(56))
-    local cfg7 = { room = ROOMS[((7 + 7) % 15) + 1], frame = 54, r = 39.3 }
-    FRAMES[(math.floor(54 / 3) % 24) + 1].delay = fd(56)
-    FRAMES[(math.floor(54 / 3) % 24) + 1].label = "SEER_07_" .. tostring(7)
-    DOOR_STATE.frame = fd(54)
-    MAP_CFG[7 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_装甲板·舷号·舷窗08", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(39.3, 26, 26.8)) * CFrame.Angles(0, -6.828, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Bounce, fd(57))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(39.3, 26, 26.8)) * CFrame.Angles(0, -6.828, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(58))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(39.3, 26, 26.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(59))
-    local cfg8 = { room = ROOMS[((7 + 8) % 15) + 1], frame = 57, r = 47.6 }
-    FRAMES[(math.floor(57 / 3) % 24) + 1].delay = fd(59)
-    FRAMES[(math.floor(57 / 3) % 24) + 1].label = "SEER_07_" .. tostring(8)
-    DOOR_STATE.frame = fd(57)
-    MAP_CFG[7 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = PLAT, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 68, 68) }, 0.9, Enum.EasingStyle.Bounce, fd(36))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = GOLD, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 34, 2, math.sin(a) * 34)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(36 + i))
-        MAP_CFG[7 * 128 + i] = { r = 34, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 22, 0)), STEEL, 48, 1.2, Vector3.new(3, 3, 3), fd(44))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 19, -34)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(48))
-    MAP_CFG[7 * 256] = { room = ROOMS[((7 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(36 / 3) % 24) + 1].label = "MAP_07"
-    DOOR_STATE.left = 34
-    DOOR_STATE.right = 14
-end
+APP.addMotion(function()
+    FpsPill.Text = "FPS: " .. tostring(APP.FPS)
+    PingPill.Text = "Ping: " .. tostring(APP.PING)
+end)
 -- >>>>>>>>>> 第 07 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 08 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 08 / 18 段
--- 推进器·天线·太阳能板 / 静态航速 8×10¹² km/h / 诺诺式雷达 / 对接臂
-local function seer_08_thrust(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板01", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = ENGINE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(2.0, 2, 45.9)) * CFrame.Angles(0, -1.52, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(48))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(2.0, 2, 45.9)) * CFrame.Angles(0, -1.52, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(49))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(2.0, 2, 45.9) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(50))
-    local cfg1 = { room = ROOMS[((8 + 1) % 15) + 1], frame = 48, r = 45.9 }
-    FRAMES[(math.floor(48 / 3) % 24) + 1].delay = fd(50)
-    FRAMES[(math.floor(48 / 3) % 24) + 1].label = "SEER_08_" .. tostring(1)
-    DOOR_STATE.frame = fd(48)
-    MAP_CFG[8 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板02", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Glass, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-30.8, 6, 40.1)) * CFrame.Angles(0, -2.305, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Bounce, fd(51))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-30.8, 6, 40.1)) * CFrame.Angles(0, -2.305, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(52))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-30.8, 6, 40.1) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(53))
-    local cfg2 = { room = ROOMS[((8 + 2) % 15) + 1], frame = 51, r = 50.6 }
-    FRAMES[(math.floor(51 / 3) % 24) + 1].delay = fd(53)
-    FRAMES[(math.floor(51 / 3) % 24) + 1].label = "SEER_08_" .. tostring(2)
-    DOOR_STATE.frame = fd(51)
-    MAP_CFG[8 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板03", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-51.9, 10, 8.6)) * CFrame.Angles(0, -3.091, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Back, fd(54))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-51.9, 10, 8.6)) * CFrame.Angles(0, -3.091, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(55))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-51.9, 10, 8.6) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(56))
-    local cfg3 = { room = ROOMS[((8 + 3) % 15) + 1], frame = 54, r = 52.6 }
-    FRAMES[(math.floor(54 / 3) % 24) + 1].delay = fd(56)
-    FRAMES[(math.floor(54 / 3) % 24) + 1].label = "SEER_08_" .. tostring(3)
-    DOOR_STATE.frame = fd(54)
-    MAP_CFG[8 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板04", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Marble, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-29.7, 14, -20.8)) * CFrame.Angles(0, -3.876, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Sine, fd(57))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-29.7, 14, -20.8)) * CFrame.Angles(0, -3.876, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(58))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-29.7, 14, -20.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(59))
-    local cfg4 = { room = ROOMS[((8 + 4) % 15) + 1], frame = 57, r = 36.3 }
-    FRAMES[(math.floor(57 / 3) % 24) + 1].delay = fd(59)
-    FRAMES[(math.floor(57 / 3) % 24) + 1].label = "SEER_08_" .. tostring(4)
-    DOOR_STATE.frame = fd(57)
-    MAP_CFG[8 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板05", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Metal, Color = ENGINE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(-2.3, 2, -39.9)) * CFrame.Angles(0, -4.662, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Quart, fd(60))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(-2.3, 2, -39.9)) * CFrame.Angles(0, -4.662, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(61))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(-2.3, 2, -39.9) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(62))
-    local cfg5 = { room = ROOMS[((8 + 5) % 15) + 1], frame = 60, r = 40.0 }
-    FRAMES[(math.floor(60 / 3) % 24) + 1].delay = fd(62)
-    FRAMES[(math.floor(60 / 3) % 24) + 1].label = "SEER_08_" .. tostring(5)
-    DOOR_STATE.frame = fd(60)
-    MAP_CFG[8 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板06", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Glass, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(34.9, 6, -32.6)) * CFrame.Angles(0, -5.447, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Elastic, fd(63))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(34.9, 6, -32.6)) * CFrame.Angles(0, -5.447, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(64))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(34.9, 6, -32.6) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(65))
-    local cfg6 = { room = ROOMS[((8 + 6) % 15) + 1], frame = 63, r = 47.8 }
-    FRAMES[(math.floor(63 / 3) % 24) + 1].delay = fd(65)
-    FRAMES[(math.floor(63 / 3) % 24) + 1].label = "SEER_08_" .. tostring(6)
-    DOOR_STATE.frame = fd(63)
-    MAP_CFG[8 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板07", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(39.9, 10, 4.0)) * CFrame.Angles(0, -6.232, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Bounce, fd(66))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(39.9, 10, 4.0)) * CFrame.Angles(0, -6.232, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(67))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(39.9, 10, 4.0) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(68))
-    local cfg7 = { room = ROOMS[((8 + 7) % 15) + 1], frame = 66, r = 40.1 }
-    FRAMES[(math.floor(66 / 3) % 24) + 1].delay = fd(68)
-    FRAMES[(math.floor(66 / 3) % 24) + 1].label = "SEER_08_" .. tostring(7)
-    DOOR_STATE.frame = fd(66)
-    MAP_CFG[8 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_推进器·天线·太阳能板08", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Marble, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(34.1, 14, 36.8)) * CFrame.Angles(0, -7.018, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Back, fd(69))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(34.1, 14, 36.8)) * CFrame.Angles(0, -7.018, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(70))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(34.1, 14, 36.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(71))
-    local cfg8 = { room = ROOMS[((8 + 8) % 15) + 1], frame = 69, r = 50.2 }
-    FRAMES[(math.floor(69 / 3) % 24) + 1].delay = fd(71)
-    FRAMES[(math.floor(69 / 3) % 24) + 1].label = "SEER_08_" .. tostring(8)
-    DOOR_STATE.frame = fd(69)
-    MAP_CFG[8 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = ENGINE, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 80, 80) }, 0.9, Enum.EasingStyle.Bounce, fd(48))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = GOLD2, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 40, 2, math.sin(a) * 40)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(48 + i))
-        MAP_CFG[8 * 128 + i] = { r = 40, a = a, deck = "solid" }
+-- >>>>>>>>>> 第 08 段 / 共 17 段 —— 右上角功能名堆叠·玻璃卡 <<<<<<<<<<
+local FUNC_ITEM_H = 40
+local FuncStack = Instance.new("Frame")
+FuncStack.AnchorPoint = Vector2.new(1, 0)
+FuncStack.Position = UDim2.new(1, -18, 0, 14)
+FuncStack.Size = UDim2.fromOffset(310, FUNC_ITEM_H)
+FuncStack.BackgroundTransparency = 1
+FuncStack.BorderSizePixel = 0
+FuncStack.ZIndex = 300
+FuncStack.Parent = Root
+local function stackIndex(key)
+    for i, it in ipairs(APP.stack) do if it.key == key then return i end end
+end
+local function relayoutStack()
+    for i, it in ipairs(APP.stack) do
+        if it.tween then it.tween:Cancel() end
+        it.tween = TweenService:Create(it.card,
+            TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.new(1, 0, 0, (i - 1) * FUNC_ITEM_H) })
+        it.tween:Play()
     end
-    lamp(F, CFrame.new(c + Vector3.new(0, 10, 0)), ICE, 48, 1.2, Vector3.new(3, 3, 3), fd(56))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = ICE, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 7, -40)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(60))
-    MAP_CFG[8 * 256] = { room = ROOMS[((8 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(48 / 3) % 24) + 1].label = "MAP_08"
-    DOOR_STATE.left = 40
-    DOOR_STATE.right = 2
+    FuncStack.Size = UDim2.fromOffset(310, math.max(FUNC_ITEM_H, #APP.stack * FUNC_ITEM_H))
+end
+function APP.addStack(key, name)
+    if stackIndex(key) then return end
+    local card = Instance.new("Frame")
+    card.AnchorPoint = Vector2.new(1, 0)
+    card.Position = UDim2.new(1, 350, 0, 0)
+    card.Size = UDim2.fromOffset(288, 32)
+    card.BackgroundTransparency = 1
+    card.BorderSizePixel = 0
+    card.ZIndex = 301
+    card.Parent = FuncStack
+    corner(card, 11)
+    applyGlass(card, 0.2, 301)
+    doubleStroke(card, 1.3)
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.fromOffset(3, 18)
+    bar.Position = UDim2.new(0, 8, 0.5, -11)
+    bar.BackgroundColor3 = C.accent
+    bar.BorderSizePixel = 0
+    bar.ZIndex = 303
+    bar.Parent = card
+    corner(bar, 2)
+    grad(bar, C.accent, C.pink, 90)
+    local l = Instance.new("TextLabel")
+    l.AnchorPoint = Vector2.new(1, 0.5)
+    l.Position = UDim2.new(1, -12, 0.5, 0)
+    l.Size = UDim2.fromOffset(268, 24)
+    l.BackgroundTransparency = 1
+    l.Text = name
+    l.TextColor3 = Color3.new(1, 1, 1)
+    l.TextSize = 13
+    l.Font = FONT
+    l.TextXAlignment = Enum.TextXAlignment.Right
+    l.TextTransparency = 1
+    l.ZIndex = 303
+    l.Parent = card
+    makeLabelGrad(l)
+    table.insert(APP.stack, 1, { key = key, card = card, label = l, name = name })
+    for i = 2, #APP.stack do
+        local it = APP.stack[i]
+        if it.tween then it.tween:Cancel() end
+        it.tween = TweenService:Create(it.card,
+            TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.new(1, 0, 0, (i - 1) * FUNC_ITEM_H) })
+        it.tween:Play()
+    end
+    FuncStack.Size = UDim2.fromOffset(310, math.max(FUNC_ITEM_H, #APP.stack * FUNC_ITEM_H))
+    task.delay(0.44, function()
+        if not card or not card.Parent then return end
+        local idx = stackIndex(key); if not idx then return end
+        local fromTop = math.random(1, 2) == 1
+        card.Position = fromTop
+            and UDim2.new(1, 0, 0, (idx - 1) * FUNC_ITEM_H - 46)
+            or UDim2.new(1, 350, 0, (idx - 1) * FUNC_ITEM_H)
+        TweenService:Create(card,
+            TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+            { Position = UDim2.new(1, 0, 0, (idx - 1) * FUNC_ITEM_H) }):Play()
+        TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
+    end)
+end
+function APP.removeStack(key)
+    local idx = stackIndex(key); if not idx then return end
+    local it = table.remove(APP.stack, idx)
+    if it.tween then it.tween:Cancel() end
+    local y = it.card.Position.Y.Offset
+    TweenService:Create(it.card,
+        TweenInfo.new(0.65, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+        { Position = UDim2.new(1, 350, 0, y) }):Play()
+    TweenService:Create(it.label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+    task.delay(0.65, function() if it.card then it.card:Destroy() end end)
+    task.delay(0.2, relayoutStack)
 end
 -- >>>>>>>>>> 第 08 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 09 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 09 / 18 段
--- 船长室·瞭望舱 / 黑特·罗杰船长 / 超时空通道 星际精灵探测仪
-local function seer_09_bridge(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_船长室·瞭望舱01", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-3.1, 20, 21.8)) * CFrame.Angles(0, -1.71, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Bounce, fd(60))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-3.1, 20, 21.8)) * CFrame.Angles(0, -1.71, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(61))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-3.1, 20, 21.8) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(62))
-    local cfg1 = { room = ROOMS[((9 + 1) % 15) + 1], frame = 60, r = 22.0 }
-    FRAMES[(math.floor(60 / 3) % 24) + 1].delay = fd(62)
-    FRAMES[(math.floor(60 / 3) % 24) + 1].label = "SEER_09_" .. tostring(1)
-    DOOR_STATE.frame = fd(60)
-    MAP_CFG[9 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_船长室·瞭望舱02", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-22.4, 24, 16.9)) * CFrame.Angles(0, -2.495, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Back, fd(63))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-22.4, 24, 16.9)) * CFrame.Angles(0, -2.495, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(64))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-22.4, 24, 16.9) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(65))
-    local cfg2 = { room = ROOMS[((9 + 2) % 15) + 1], frame = 63, r = 28.1 }
-    FRAMES[(math.floor(63 / 3) % 24) + 1].delay = fd(65)
-    FRAMES[(math.floor(63 / 3) % 24) + 1].label = "SEER_09_" .. tostring(2)
-    DOOR_STATE.frame = fd(63)
-    MAP_CFG[9 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_船长室·瞭望舱03", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Marble, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-33.7, 28, -4.7)) * CFrame.Angles(0, -3.281, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Sine, fd(66))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-33.7, 28, -4.7)) * CFrame.Angles(0, -3.281, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(67))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-33.7, 28, -4.7) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(68))
-    local cfg3 = { room = ROOMS[((9 + 3) % 15) + 1], frame = 66, r = 34.0 }
-    FRAMES[(math.floor(66 / 3) % 24) + 1].delay = fd(68)
-    FRAMES[(math.floor(66 / 3) % 24) + 1].label = "SEER_09_" .. tostring(3)
-    DOOR_STATE.frame = fd(66)
-    MAP_CFG[9 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_船长室·瞭望舱04", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Metal, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-13.2, 32, -17.6)) * CFrame.Angles(0, -4.066, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Quart, fd(69))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-13.2, 32, -17.6)) * CFrame.Angles(0, -4.066, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(70))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-13.2, 32, -17.6) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(71))
-    local cfg4 = { room = ROOMS[((9 + 4) % 15) + 1], frame = 69, r = 22.0 }
-    FRAMES[(math.floor(69 / 3) % 24) + 1].delay = fd(71)
-    FRAMES[(math.floor(69 / 3) % 24) + 1].label = "SEER_09_" .. tostring(4)
-    DOOR_STATE.frame = fd(69)
-    MAP_CFG[9 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_船长室·瞭望舱05", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Glass, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(3.9, 20, -27.7)) * CFrame.Angles(0, -4.852, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(72))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(3.9, 20, -27.7)) * CFrame.Angles(0, -4.852, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(73))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(3.9, 20, -27.7) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(74))
-    local cfg5 = { room = ROOMS[((9 + 5) % 15) + 1], frame = 72, r = 28.0 }
-    FRAMES[(math.floor(72 / 3) % 24) + 1].delay = fd(74)
-    FRAMES[(math.floor(72 / 3) % 24) + 1].label = "SEER_09_" .. tostring(5)
-    DOOR_STATE.frame = fd(72)
-    MAP_CFG[9 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_船长室·瞭望舱06", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(27.1, 24, -20.5)) * CFrame.Angles(0, -5.637, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Bounce, fd(75))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(27.1, 24, -20.5)) * CFrame.Angles(0, -5.637, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(76))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(27.1, 24, -20.5) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(77))
-    local cfg6 = { room = ROOMS[((9 + 6) % 15) + 1], frame = 75, r = 34.0 }
-    FRAMES[(math.floor(75 / 3) % 24) + 1].delay = fd(77)
-    FRAMES[(math.floor(75 / 3) % 24) + 1].label = "SEER_09_" .. tostring(6)
-    DOOR_STATE.frame = fd(75)
-    MAP_CFG[9 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_船长室·瞭望舱07", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Marble, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(21.8, 28, 3.1)) * CFrame.Angles(0, -6.422, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Back, fd(78))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(21.8, 28, 3.1)) * CFrame.Angles(0, -6.422, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(79))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(21.8, 28, 3.1) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(80))
-    local cfg7 = { room = ROOMS[((9 + 7) % 15) + 1], frame = 78, r = 22.0 }
-    FRAMES[(math.floor(78 / 3) % 24) + 1].delay = fd(80)
-    FRAMES[(math.floor(78 / 3) % 24) + 1].label = "SEER_09_" .. tostring(7)
-    DOOR_STATE.frame = fd(78)
-    MAP_CFG[9 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_船长室·瞭望舱08", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Metal, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(16.9, 32, 22.4)) * CFrame.Angles(0, -7.208, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Sine, fd(81))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(16.9, 32, 22.4)) * CFrame.Angles(0, -7.208, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(82))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(16.9, 32, 22.4) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(83))
-    local cfg8 = { room = ROOMS[((9 + 8) % 15) + 1], frame = 81, r = 28.1 }
-    FRAMES[(math.floor(81 / 3) % 24) + 1].delay = fd(83)
-    FRAMES[(math.floor(81 / 3) % 24) + 1].label = "SEER_09_" .. tostring(8)
-    DOOR_STATE.frame = fd(81)
-    MAP_CFG[9 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = GOLD, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 40, 40) }, 0.9, Enum.EasingStyle.Bounce, fd(60))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = HULL, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 20, 2, math.sin(a) * 20)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(60 + i))
-        MAP_CFG[9 * 128 + i] = { r = 20, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 28, 0)), ICE, 48, 1.2, Vector3.new(3, 3, 3), fd(68))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = ICE, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 25, -20)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(72))
-    MAP_CFG[9 * 256] = { room = ROOMS[((9 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(60 / 3) % 24) + 1].label = "MAP_09"
-    DOOR_STATE.left = 20
-    DOOR_STATE.right = 20
+-- >>>>>>>>>> 第 09 段 / 共 17 段 —— 灵动岛morph开合·分层入场·点击手势 <<<<<<<<<<
+local expanded, morphing = false, false
+local function updateLayout()
+    local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize)
+        or Vector2.new(900, 600)
+    local portrait = vp.Y > vp.X
+    local w = portrait and math.clamp(vp.X * 0.88, 300, 440)
+        or math.clamp(vp.X * 0.52, 380, CFG.PanelW)
+    local h = portrait and math.clamp(vp.Y * 0.60, 320, 460)
+        or math.clamp(vp.Y * 0.68, 320, 460)
+    Main.Size = UDim2.fromOffset(w, h)
+    SideControls.Size = UDim2.fromOffset(26, math.max(36, h - 46))
+    SwipeBar.Size = UDim2.fromOffset(26, math.max(36, h - 46))
+    TopInfoLayer.Position = UDim2.new(0.5, 0, 0.5, -h / 2 - 14)
+    local y0 = CFG.BannerH + 56
+    local bh = math.max(120, h - y0 - CFG.StatusH - 10)
+    Sidebar.Size = UDim2.fromOffset(CFG.NavW, bh)
+    Content.Size = UDim2.fromOffset(
+        math.max(180, w - (CFG.Pad + CFG.NavW + 16) - CFG.Pad), bh)
+    NavRule.Size = UDim2.fromOffset(1, bh * 0.86)
 end
--- >>>>>>>>>> 第 09 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 10 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 10 / 18 段
--- 动力室·传送舱 / 铀235 原子能反应堆 / 空间重叠折跃技术
-local function seer_10_reactor(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_动力室·传送舱01", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-7.1, 10, 23.8)) * CFrame.Angles(0, -1.9, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Back, fd(72))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-7.1, 10, 23.8)) * CFrame.Angles(0, -1.9, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(73))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-7.1, 10, 23.8) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(74))
-    local cfg1 = { room = ROOMS[((10 + 1) % 15) + 1], frame = 72, r = 24.8 }
-    FRAMES[(math.floor(72 / 3) % 24) + 1].delay = fd(74)
-    FRAMES[(math.floor(72 / 3) % 24) + 1].label = "SEER_10_" .. tostring(1)
-    DOOR_STATE.frame = fd(72)
-    MAP_CFG[10 * 16 + 1] = cfg1
+updateLayout()
+addConn(Camera:GetPropertyChangedSignal("ViewportSize"), updateLayout)
 
-    local p2 = put(F, {
-        Name = "Seer_动力室·传送舱02", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Marble, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-25.1, 14, 15.3)) * CFrame.Angles(0, -2.685, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Sine, fd(75))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-25.1, 14, 15.3)) * CFrame.Angles(0, -2.685, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(76))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-25.1, 14, 15.3) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(77))
-    local cfg2 = { room = ROOMS[((10 + 2) % 15) + 1], frame = 75, r = 29.4 }
-    FRAMES[(math.floor(75 / 3) % 24) + 1].delay = fd(77)
-    FRAMES[(math.floor(75 / 3) % 24) + 1].label = "SEER_10_" .. tostring(2)
-    DOOR_STATE.frame = fd(75)
-    MAP_CFG[10 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_动力室·传送舱03", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Metal, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = DEEP, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-32.2, 18, -8.0)) * CFrame.Angles(0, -3.471, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Quart, fd(78))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-32.2, 18, -8.0)) * CFrame.Angles(0, -3.471, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(79))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-32.2, 18, -8.0) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(80))
-    local cfg3 = { room = ROOMS[((10 + 3) % 15) + 1], frame = 78, r = 33.2 }
-    FRAMES[(math.floor(78 / 3) % 24) + 1].delay = fd(80)
-    FRAMES[(math.floor(78 / 3) % 24) + 1].label = "SEER_10_" .. tostring(3)
-    DOOR_STATE.frame = fd(78)
-    MAP_CFG[10 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_动力室·传送舱04", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Glass, Color = DEEP, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = DEEP, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-9.7, 22, -16.8)) * CFrame.Angles(0, -4.256, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(81))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-9.7, 22, -16.8)) * CFrame.Angles(0, -4.256, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(82))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-9.7, 22, -16.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(83))
-    local cfg4 = { room = ROOMS[((10 + 4) % 15) + 1], frame = 81, r = 19.4 }
-    FRAMES[(math.floor(81 / 3) % 24) + 1].delay = fd(83)
-    FRAMES[(math.floor(81 / 3) % 24) + 1].label = "SEER_10_" .. tostring(4)
-    DOOR_STATE.frame = fd(81)
-    MAP_CFG[10 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_动力室·传送舱05", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(9.1, 10, -23.5)) * CFrame.Angles(0, -5.042, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Bounce, fd(84))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(9.1, 10, -23.5)) * CFrame.Angles(0, -5.042, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(85))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(9.1, 10, -23.5) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(86))
-    local cfg5 = { room = ROOMS[((10 + 5) % 15) + 1], frame = 84, r = 25.2 }
-    FRAMES[(math.floor(84 / 3) % 24) + 1].delay = fd(86)
-    FRAMES[(math.floor(84 / 3) % 24) + 1].label = "SEER_10_" .. tostring(5)
-    DOOR_STATE.frame = fd(84)
-    MAP_CFG[10 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_动力室·传送舱06", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Marble, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(30.5, 14, -12.0)) * CFrame.Angles(0, -5.827, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Back, fd(87))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(30.5, 14, -12.0)) * CFrame.Angles(0, -5.827, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(88))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(30.5, 14, -12.0) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(89))
-    local cfg6 = { room = ROOMS[((10 + 6) % 15) + 1], frame = 87, r = 32.8 }
-    FRAMES[(math.floor(87 / 3) % 24) + 1].delay = fd(89)
-    FRAMES[(math.floor(87 / 3) % 24) + 1].label = "SEER_10_" .. tostring(6)
-    DOOR_STATE.frame = fd(87)
-    MAP_CFG[10 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_动力室·传送舱07", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Metal, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = DEEP, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(20.8, 18, 10.1)) * CFrame.Angles(0, -6.612, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Sine, fd(90))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(20.8, 18, 10.1)) * CFrame.Angles(0, -6.612, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(91))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(20.8, 18, 10.1) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(92))
-    local cfg7 = { room = ROOMS[((10 + 7) % 15) + 1], frame = 90, r = 23.1 }
-    FRAMES[(math.floor(90 / 3) % 24) + 1].delay = fd(92)
-    FRAMES[(math.floor(90 / 3) % 24) + 1].label = "SEER_10_" .. tostring(7)
-    DOOR_STATE.frame = fd(90)
-    MAP_CFG[10 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_动力室·传送舱08", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Glass, Color = DEEP, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ENGINE, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = DEEP, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(12.3, 22, 28.1)) * CFrame.Angles(0, -7.398, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Quart, fd(93))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(12.3, 22, 28.1)) * CFrame.Angles(0, -7.398, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(94))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(12.3, 22, 28.1) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(95))
-    local cfg8 = { room = ROOMS[((10 + 8) % 15) + 1], frame = 93, r = 30.7 }
-    FRAMES[(math.floor(93 / 3) % 24) + 1].delay = fd(95)
-    FRAMES[(math.floor(93 / 3) % 24) + 1].label = "SEER_10_" .. tostring(8)
-    DOOR_STATE.frame = fd(93)
-    MAP_CFG[10 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = ENGINE, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 36, 36) }, 0.9, Enum.EasingStyle.Bounce, fd(72))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = GOLD2, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 18, 2, math.sin(a) * 18)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(72 + i))
-        MAP_CFG[10 * 128 + i] = { r = 18, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 18, 0)), CYAN, 48, 1.2, Vector3.new(3, 3, 3), fd(80))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 15, -18)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(84))
-    MAP_CFG[10 * 256] = { room = ROOMS[((10 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(72 / 3) % 24) + 1].label = "MAP_10"
-    DOOR_STATE.left = 18
-    DOOR_STATE.right = 10
-end
--- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 11 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 11 / 18 段
--- 舱室群·七功能 / 精灵中心 机械室 资料室 荣誉大厅 教官室 发明室 走廊
-local function seer_11_rooms(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_舱室群·七功能01", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Marble, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-14.9, 18, 32.0)) * CFrame.Angles(0, -2.09, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Sine, fd(84))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-14.9, 18, 32.0)) * CFrame.Angles(0, -2.09, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(85))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-14.9, 18, 32.0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(86))
-    local cfg1 = { room = ROOMS[((11 + 1) % 15) + 1], frame = 84, r = 35.3 }
-    FRAMES[(math.floor(84 / 3) % 24) + 1].delay = fd(86)
-    FRAMES[(math.floor(84 / 3) % 24) + 1].label = "SEER_11_" .. tostring(1)
-    DOOR_STATE.frame = fd(84)
-    MAP_CFG[11 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_舱室群·七功能02", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Metal, Color = STEEL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-34.7, 22, 15.5)) * CFrame.Angles(0, -2.875, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Quart, fd(87))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-34.7, 22, 15.5)) * CFrame.Angles(0, -2.875, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(88))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-34.7, 22, 15.5) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(89))
-    local cfg2 = { room = ROOMS[((11 + 2) % 15) + 1], frame = 87, r = 38.0 }
-    FRAMES[(math.floor(87 / 3) % 24) + 1].delay = fd(89)
-    FRAMES[(math.floor(87 / 3) % 24) + 1].label = "SEER_11_" .. tostring(2)
-    DOOR_STATE.frame = fd(87)
-    MAP_CFG[11 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_舱室群·七功能03", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Glass, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-36.5, 26, -14.8)) * CFrame.Angles(0, -3.661, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Elastic, fd(90))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-36.5, 26, -14.8)) * CFrame.Angles(0, -3.661, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(91))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-36.5, 26, -14.8) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(92))
-    local cfg3 = { room = ROOMS[((11 + 3) % 15) + 1], frame = 90, r = 39.4 }
-    FRAMES[(math.floor(90 / 3) % 24) + 1].delay = fd(92)
-    FRAMES[(math.floor(90 / 3) % 24) + 1].label = "SEER_11_" .. tostring(3)
-    DOOR_STATE.frame = fd(90)
-    MAP_CFG[11 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_舱室群·七功能04", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(-7.9, 30, -22.9)) * CFrame.Angles(0, -4.446, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Bounce, fd(93))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(-7.9, 30, -22.9)) * CFrame.Angles(0, -4.446, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(94))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(-7.9, 30, -22.9) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(95))
-    local cfg4 = { room = ROOMS[((11 + 4) % 15) + 1], frame = 93, r = 24.2 }
-    FRAMES[(math.floor(93 / 3) % 24) + 1].delay = fd(95)
-    FRAMES[(math.floor(93 / 3) % 24) + 1].label = "SEER_11_" .. tostring(4)
-    DOOR_STATE.frame = fd(93)
-    MAP_CFG[11 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_舱室群·七功能05", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Marble, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(17.9, 18, -25.3)) * CFrame.Angles(0, -5.232, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Back, fd(96))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(17.9, 18, -25.3)) * CFrame.Angles(0, -5.232, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(97))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(17.9, 18, -25.3) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(98))
-    local cfg5 = { room = ROOMS[((11 + 5) % 15) + 1], frame = 96, r = 31.0 }
-    FRAMES[(math.floor(96 / 3) % 24) + 1].delay = fd(98)
-    FRAMES[(math.floor(96 / 3) % 24) + 1].label = "SEER_11_" .. tostring(5)
-    DOOR_STATE.frame = fd(96)
-    MAP_CFG[11 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_舱室群·七功能06", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Metal, Color = STEEL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = STEEL, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(40.5, 22, -5.0)) * CFrame.Angles(0, -6.017, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Sine, fd(99))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(40.5, 22, -5.0)) * CFrame.Angles(0, -6.017, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(100))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(40.5, 22, -5.0) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(101))
-    local cfg6 = { room = ROOMS[((11 + 6) % 15) + 1], frame = 99, r = 40.8 }
-    FRAMES[(math.floor(99 / 3) % 24) + 1].delay = fd(101)
-    FRAMES[(math.floor(99 / 3) % 24) + 1].label = "SEER_11_" .. tostring(6)
-    DOOR_STATE.frame = fd(99)
-    MAP_CFG[11 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_舱室群·七功能07", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Glass, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(26.0, 26, 20.9)) * CFrame.Angles(0, -6.802, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Quart, fd(102))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(26.0, 26, 20.9)) * CFrame.Angles(0, -6.802, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(103))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(26.0, 26, 20.9) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(104))
-    local cfg7 = { room = ROOMS[((11 + 7) % 15) + 1], frame = 102, r = 33.4 }
-    FRAMES[(math.floor(102 / 3) % 24) + 1].delay = fd(104)
-    FRAMES[(math.floor(102 / 3) % 24) + 1].label = "SEER_11_" .. tostring(7)
-    DOOR_STATE.frame = fd(102)
-    MAP_CFG[11 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_舱室群·七功能08", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(9.5, 30, 40.7)) * CFrame.Angles(0, -7.588, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(105))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(9.5, 30, 40.7)) * CFrame.Angles(0, -7.588, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(106))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(9.5, 30, 40.7) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(107))
-    local cfg8 = { room = ROOMS[((11 + 8) % 15) + 1], frame = 105, r = 41.8 }
-    FRAMES[(math.floor(105 / 3) % 24) + 1].delay = fd(107)
-    FRAMES[(math.floor(105 / 3) % 24) + 1].label = "SEER_11_" .. tostring(8)
-    DOOR_STATE.frame = fd(105)
-    MAP_CFG[11 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = ICE, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 48, 48) }, 0.9, Enum.EasingStyle.Bounce, fd(84))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = STEEL, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 24, 2, math.sin(a) * 24)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(84 + i))
-        MAP_CFG[11 * 128 + i] = { r = 24, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 26, 0)), PLAT, 48, 1.2, Vector3.new(3, 3, 3), fd(92))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 23, -24)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(96))
-    MAP_CFG[11 * 256] = { room = ROOMS[((11 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(84 / 3) % 24) + 1].label = "MAP_11"
-    DOOR_STATE.left = 24
-    DOOR_STATE.right = 18
-end
--- >>>>>>>>>> 第 11 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 12 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 12 / 18 段
--- 感应门 1/2·门框 / 全自动舱门 / 身份验证 / 三条感应光带
-local function seer_12_doorA(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_门框·左立柱", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(2, 20, 3) }, 0.85, Enum.EasingStyle.Back, fd(92))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(1.2, 0.6, 1.8) }, 0.8, Enum.EasingStyle.Sine, fd(93))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 0) + Vector3.new(0, 10.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(94))
-    local cfg1 = { room = ROOMS[((12 + 1) % 15) + 1], frame = 92, r = 9.0 }
-    FRAMES[(math.floor(92 / 3) % 24) + 1].delay = fd(94)
-    FRAMES[(math.floor(92 / 3) % 24) + 1].label = "SEER_12_" .. tostring(1)
-    DOOR_STATE.frame = fd(92)
-    MAP_CFG[12 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_门框·右立柱", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(9, 8, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(2, 20, 3) }, 0.85, Enum.EasingStyle.Back, fd(94))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(9, 8, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(1.2, 0.6, 1.8) }, 0.8, Enum.EasingStyle.Sine, fd(95))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(9, 8, 0) + Vector3.new(0, 10.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(96))
-    local cfg2 = { room = ROOMS[((12 + 2) % 15) + 1], frame = 94, r = 9.0 }
-    FRAMES[(math.floor(94 / 3) % 24) + 1].delay = fd(96)
-    FRAMES[(math.floor(94 / 3) % 24) + 1].label = "SEER_12_" .. tostring(2)
-    DOOR_STATE.frame = fd(94)
-    MAP_CFG[12 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_门框·顶横梁", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(0, 19, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(20, 2, 3) }, 0.85, Enum.EasingStyle.Quart, fd(96))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(0, 19, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(12.0, 0.6, 1.8) }, 0.8, Enum.EasingStyle.Sine, fd(97))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(0, 19, 0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(98))
-    local cfg3 = { room = ROOMS[((12 + 3) % 15) + 1], frame = 96, r = 0.0 }
-    FRAMES[(math.floor(96 / 3) % 24) + 1].delay = fd(98)
-    FRAMES[(math.floor(96 / 3) % 24) + 1].label = "SEER_12_" .. tostring(3)
-    DOOR_STATE.frame = fd(96)
-    MAP_CFG[12 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_门框·门槛", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(0, -1, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(20, 1.2, 4) }, 0.85, Enum.EasingStyle.Quart, fd(98))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(0, -1, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(12.0, 0.6, 2.4) }, 0.8, Enum.EasingStyle.Sine, fd(99))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(0, -1, 0) + Vector3.new(0, 0.6, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(100))
-    local cfg4 = { room = ROOMS[((12 + 4) % 15) + 1], frame = 98, r = 0.0 }
-    FRAMES[(math.floor(98 / 3) % 24) + 1].delay = fd(100)
-    FRAMES[(math.floor(98 / 3) % 24) + 1].label = "SEER_12_" .. tostring(4)
-    DOOR_STATE.frame = fd(98)
-    MAP_CFG[12 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_感应光带·左", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.6, 16, 0.6) }, 0.85, Enum.EasingStyle.Sine, fd(100))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.4, 0.6, 0.4) }, 0.8, Enum.EasingStyle.Sine, fd(101))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(-9, 8, 2) + Vector3.new(0, 8.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(102))
-    local cfg5 = { room = ROOMS[((12 + 5) % 15) + 1], frame = 100, r = 9.2 }
-    FRAMES[(math.floor(100 / 3) % 24) + 1].delay = fd(102)
-    FRAMES[(math.floor(100 / 3) % 24) + 1].label = "SEER_12_" .. tostring(5)
-    DOOR_STATE.frame = fd(100)
-    MAP_CFG[12 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_感应光带·右", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(9, 8, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.6, 16, 0.6) }, 0.85, Enum.EasingStyle.Sine, fd(102))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(9, 8, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.4, 0.6, 0.4) }, 0.8, Enum.EasingStyle.Sine, fd(103))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(9, 8, 2) + Vector3.new(0, 8.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(104))
-    local cfg6 = { room = ROOMS[((12 + 6) % 15) + 1], frame = 102, r = 9.2 }
-    FRAMES[(math.floor(102 / 3) % 24) + 1].delay = fd(104)
-    FRAMES[(math.floor(102 / 3) % 24) + 1].label = "SEER_12_" .. tostring(6)
-    DOOR_STATE.frame = fd(102)
-    MAP_CFG[12 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_感应光带·顶", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(0, 18, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(16, 0.6, 0.6) }, 0.85, Enum.EasingStyle.Sine, fd(104))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(0, 18, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(9.6, 0.6, 0.4) }, 0.8, Enum.EasingStyle.Sine, fd(105))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(0, 18, 2) + Vector3.new(0, 0.3, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(106))
-    local cfg7 = { room = ROOMS[((12 + 7) % 15) + 1], frame = 104, r = 2.0 }
-    FRAMES[(math.floor(104 / 3) % 24) + 1].delay = fd(106)
-    FRAMES[(math.floor(104 / 3) % 24) + 1].label = "SEER_12_" .. tostring(7)
-    DOOR_STATE.frame = fd(104)
-    MAP_CFG[12 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_身份验证灯", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = OKGREEN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = OKGREEN, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(2.4, 2.4, 2.4) }, 0.85, Enum.EasingStyle.Bounce, fd(106))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 2)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(1.4, 0.6, 1.4) }, 0.8, Enum.EasingStyle.Sine, fd(107))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 2) + Vector3.new(0, 1.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(108))
-    local cfg8 = { room = ROOMS[((12 + 8) % 15) + 1], frame = 106, r = 2.0 }
-    FRAMES[(math.floor(106 / 3) % 24) + 1].delay = fd(108)
-    FRAMES[(math.floor(106 / 3) % 24) + 1].label = "SEER_12_" .. tostring(8)
-    DOOR_STATE.frame = fd(106)
-    MAP_CFG[12 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = DOOR, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 32, 32) }, 0.9, Enum.EasingStyle.Bounce, fd(92))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = ICE, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 16, 2, math.sin(a) * 16)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(92 + i))
-        MAP_CFG[12 * 128 + i] = { r = 16, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 24, 0)), GOLD, 48, 1.2, Vector3.new(3, 3, 3), fd(100))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 21, -16)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(104))
-    MAP_CFG[12 * 256] = { room = ROOMS[((12 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(92 / 3) % 24) + 1].label = "MAP_12"
-    DOOR_STATE.left = 16
-    DOOR_STATE.right = 16
-end
--- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 13 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 13 / 18 段
--- 感应门 2/2·双扇对开 / 两扇滑门沿导轨逐帧向两侧滑开
-local function seer_13_doorB(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_左扇门板·上半", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-8, 12, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(7, 9, 1.6) }, 0.85, Enum.EasingStyle.Sine, fd(102))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-8, 12, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(4.2, 0.6, 1.0) }, 0.8, Enum.EasingStyle.Sine, fd(103))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-8, 12, 0) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(104))
-    local cfg1 = { room = ROOMS[((13 + 1) % 15) + 1], frame = 102, r = 8.0 }
-    FRAMES[(math.floor(102 / 3) % 24) + 1].delay = fd(104)
-    FRAMES[(math.floor(102 / 3) % 24) + 1].label = "SEER_13_" .. tostring(1)
-    DOOR_STATE.frame = fd(102)
-    MAP_CFG[13 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_左扇门板·下半", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Glass, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-8, 4, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(7, 9, 1.6) }, 0.85, Enum.EasingStyle.Sine, fd(104))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-8, 4, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(4.2, 0.6, 1.0) }, 0.8, Enum.EasingStyle.Sine, fd(105))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-8, 4, 0) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(106))
-    local cfg2 = { room = ROOMS[((13 + 2) % 15) + 1], frame = 104, r = 8.0 }
-    FRAMES[(math.floor(104 / 3) % 24) + 1].delay = fd(106)
-    FRAMES[(math.floor(104 / 3) % 24) + 1].label = "SEER_13_" .. tostring(2)
-    DOOR_STATE.frame = fd(104)
-    MAP_CFG[13 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_右扇门板·上半", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Glass, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(8, 12, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(7, 9, 1.6) }, 0.85, Enum.EasingStyle.Sine, fd(106))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(8, 12, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(4.2, 0.6, 1.0) }, 0.8, Enum.EasingStyle.Sine, fd(107))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(8, 12, 0) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(108))
-    local cfg3 = { room = ROOMS[((13 + 3) % 15) + 1], frame = 106, r = 8.0 }
-    FRAMES[(math.floor(106 / 3) % 24) + 1].delay = fd(108)
-    FRAMES[(math.floor(106 / 3) % 24) + 1].label = "SEER_13_" .. tostring(3)
-    DOOR_STATE.frame = fd(106)
-    MAP_CFG[13 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_右扇门板·下半", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Glass, Color = DOOR, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = DOOR, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(8, 4, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(7, 9, 1.6) }, 0.85, Enum.EasingStyle.Sine, fd(108))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(8, 4, 0)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(4.2, 0.6, 1.0) }, 0.8, Enum.EasingStyle.Sine, fd(109))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(8, 4, 0) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(110))
-    local cfg4 = { room = ROOMS[((13 + 4) % 15) + 1], frame = 108, r = 8.0 }
-    FRAMES[(math.floor(108 / 3) % 24) + 1].delay = fd(110)
-    FRAMES[(math.floor(108 / 3) % 24) + 1].label = "SEER_13_" .. tostring(4)
-    DOOR_STATE.frame = fd(108)
-    MAP_CFG[13 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_门缝密封光", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(0, 8, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.4, 16, 0.4) }, 0.85, Enum.EasingStyle.Sine, fd(110))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(0, 8, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(0.2, 0.6, 0.2) }, 0.8, Enum.EasingStyle.Sine, fd(111))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(0, 8, 1) + Vector3.new(0, 8.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(112))
-    local cfg5 = { room = ROOMS[((13 + 5) % 15) + 1], frame = 110, r = 1.0 }
-    FRAMES[(math.floor(110 / 3) % 24) + 1].delay = fd(112)
-    FRAMES[(math.floor(110 / 3) % 24) + 1].label = "SEER_13_" .. tostring(5)
-    DOOR_STATE.frame = fd(110)
-    MAP_CFG[13 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_左导轨", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Metal, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(-9, 18, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(16, 0.6, 0.8) }, 0.85, Enum.EasingStyle.Quart, fd(112))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(-9, 18, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(9.6, 0.6, 0.5) }, 0.8, Enum.EasingStyle.Sine, fd(113))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(-9, 18, 1) + Vector3.new(0, 0.3, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(114))
-    local cfg6 = { room = ROOMS[((13 + 6) % 15) + 1], frame = 112, r = 9.1 }
-    FRAMES[(math.floor(112 / 3) % 24) + 1].delay = fd(114)
-    FRAMES[(math.floor(112 / 3) % 24) + 1].label = "SEER_13_" .. tostring(6)
-    DOOR_STATE.frame = fd(112)
-    MAP_CFG[13 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_右导轨", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Metal, Color = PLAT, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(9, 18, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(16, 0.6, 0.8) }, 0.85, Enum.EasingStyle.Quart, fd(114))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(9, 18, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(9.6, 0.6, 0.5) }, 0.8, Enum.EasingStyle.Sine, fd(115))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(9, 18, 1) + Vector3.new(0, 0.3, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(116))
-    local cfg7 = { room = ROOMS[((13 + 7) % 15) + 1], frame = 114, r = 9.1 }
-    FRAMES[(math.floor(114 / 3) % 24) + 1].delay = fd(116)
-    FRAMES[(math.floor(114 / 3) % 24) + 1].label = "SEER_13_" .. tostring(7)
-    DOOR_STATE.frame = fd(114)
-    MAP_CFG[13 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_开门完成指示", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Neon, Color = OKGREEN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = OKGREEN, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(2, 2, 2) }, 0.85, Enum.EasingStyle.Bounce, fd(116))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 1)) * CFrame.Angles(0, -0.0, 0), Size = Vector3.new(1.2, 0.6, 1.2) }, 0.8, Enum.EasingStyle.Sine, fd(117))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(0, 21, 1) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(118))
-    local cfg8 = { room = ROOMS[((13 + 8) % 15) + 1], frame = 116, r = 1.0 }
-    FRAMES[(math.floor(116 / 3) % 24) + 1].delay = fd(118)
-    FRAMES[(math.floor(116 / 3) % 24) + 1].label = "SEER_13_" .. tostring(8)
-    DOOR_STATE.frame = fd(116)
-    MAP_CFG[13 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = DOOR, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 32, 32) }, 0.9, Enum.EasingStyle.Bounce, fd(102))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = CYAN, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 16, 2, math.sin(a) * 16)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(102 + i))
-        MAP_CFG[13 * 128 + i] = { r = 16, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 24, 0)), ICE, 48, 1.2, Vector3.new(3, 3, 3), fd(110))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = ICE, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 21, -16)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(114))
-    MAP_CFG[13 * 256] = { room = ROOMS[((13 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(102 / 3) % 24) + 1].label = "MAP_13"
-    DOOR_STATE.left = 16
-    DOOR_STATE.right = 16
-end
--- >>>>>>>>>> 第 13 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 14 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 14 / 18 段
--- 传送动画 1/4·起点甲板 / 登舰平台 + 折跃核心蓄力, 人站台顶
-local function seer_14_warpA(F, base)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板01", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-17.7, 12, 15.3)) * CFrame.Angles(0, -2.66, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Bounce, fd(112))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-17.7, 12, 15.3)) * CFrame.Angles(0, -2.66, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(113))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-17.7, 12, 15.3) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(114))
-    local cfg1 = { room = ROOMS[((14 + 1) % 15) + 1], frame = 112, r = 23.4 }
-    FRAMES[(math.floor(112 / 3) % 24) + 1].delay = fd(114)
-    FRAMES[(math.floor(112 / 3) % 24) + 1].label = "SEER_14_" .. tostring(1)
-    DOOR_STATE.frame = fd(112)
-    MAP_CFG[14 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板02", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Marble, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-24.8, 16, -1.8)) * CFrame.Angles(0, -3.445, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Back, fd(115))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-24.8, 16, -1.8)) * CFrame.Angles(0, -3.445, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(116))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-24.8, 16, -1.8) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(117))
-    local cfg2 = { room = ROOMS[((14 + 2) % 15) + 1], frame = 115, r = 24.9 }
-    FRAMES[(math.floor(115 / 3) % 24) + 1].delay = fd(117)
-    FRAMES[(math.floor(115 / 3) % 24) + 1].label = "SEER_14_" .. tostring(2)
-    DOOR_STATE.frame = fd(115)
-    MAP_CFG[14 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板03", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Metal, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-14.8, 20, -22.4)) * CFrame.Angles(0, -4.231, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Sine, fd(118))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-14.8, 20, -22.4)) * CFrame.Angles(0, -4.231, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(119))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-14.8, 20, -22.4) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(120))
-    local cfg3 = { room = ROOMS[((14 + 3) % 15) + 1], frame = 118, r = 26.8 }
-    FRAMES[(math.floor(118 / 3) % 24) + 1].delay = fd(120)
-    FRAMES[(math.floor(118 / 3) % 24) + 1].label = "SEER_14_" .. tostring(3)
-    DOOR_STATE.frame = fd(118)
-    MAP_CFG[14 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板04", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Glass, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(6.0, 24, -13.1)) * CFrame.Angles(0, -5.016, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Quart, fd(121))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(6.0, 24, -13.1)) * CFrame.Angles(0, -5.016, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(122))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(6.0, 24, -13.1) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(123))
-    local cfg4 = { room = ROOMS[((14 + 4) % 15) + 1], frame = 121, r = 14.4 }
-    FRAMES[(math.floor(121 / 3) % 24) + 1].delay = fd(123)
-    FRAMES[(math.floor(121 / 3) % 24) + 1].label = "SEER_14_" .. tostring(4)
-    DOOR_STATE.frame = fd(121)
-    MAP_CFG[14 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板05", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Neon, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(23.0, 12, -6.0)) * CFrame.Angles(0, -5.802, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(124))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(23.0, 12, -6.0)) * CFrame.Angles(0, -5.802, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(125))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(23.0, 12, -6.0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(126))
-    local cfg5 = { room = ROOMS[((14 + 5) % 15) + 1], frame = 124, r = 23.8 }
-    FRAMES[(math.floor(124 / 3) % 24) + 1].delay = fd(126)
-    FRAMES[(math.floor(124 / 3) % 24) + 1].label = "SEER_14_" .. tostring(5)
-    DOOR_STATE.frame = fd(124)
-    MAP_CFG[14 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板06", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Marble, Color = GOLD, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(30.5, 16, 15.6)) * CFrame.Angles(0, -6.587, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Bounce, fd(127))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(30.5, 16, 15.6)) * CFrame.Angles(0, -6.587, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(128))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(30.5, 16, 15.6) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(129))
-    local cfg6 = { room = ROOMS[((14 + 6) % 15) + 1], frame = 127, r = 34.3 }
-    FRAMES[(math.floor(127 / 3) % 24) + 1].delay = fd(129)
-    FRAMES[(math.floor(127 / 3) % 24) + 1].label = "SEER_14_" .. tostring(6)
-    DOOR_STATE.frame = fd(127)
-    MAP_CFG[14 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板07", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Metal, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(9.3, 20, 23.7)) * CFrame.Angles(0, -7.372, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Back, fd(130))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(9.3, 20, 23.7)) * CFrame.Angles(0, -7.372, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(131))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(9.3, 20, 23.7) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(132))
-    local cfg7 = { room = ROOMS[((14 + 7) % 15) + 1], frame = 130, r = 25.5 }
-    FRAMES[(math.floor(130 / 3) % 24) + 1].delay = fd(132)
-    FRAMES[(math.floor(130 / 3) % 24) + 1].label = "SEER_14_" .. tostring(7)
-    DOOR_STATE.frame = fd(130)
-    MAP_CFG[14 * 16 + 7] = cfg7
-
-    local p8 = put(F, {
-        Name = "Seer_传送动画 1/4·起点甲板08", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -37, 0)),
-        Material = Enum.Material.Glass, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e8 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g8 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(-7.8, 24, 30.8)) * CFrame.Angles(0, -8.158, 0), Size = Vector3.new(5, 6.5, 9) }, 0.85, Enum.EasingStyle.Sine, fd(133))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(-7.8, 24, 30.8)) * CFrame.Angles(0, -8.158, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(134))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(-7.8, 24, 30.8) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(135))
-    local cfg8 = { room = ROOMS[((14 + 8) % 15) + 1], frame = 133, r = 31.8 }
-    FRAMES[(math.floor(133 / 3) % 24) + 1].delay = fd(135)
-    FRAMES[(math.floor(133 / 3) % 24) + 1].label = "SEER_14_" .. tostring(8)
-    DOOR_STATE.frame = fd(133)
-    MAP_CFG[14 * 16 + 8] = cfg8
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = HULL, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 32, 32) }, 0.9, Enum.EasingStyle.Bounce, fd(112))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = GOLD, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 16, 2, math.sin(a) * 16)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(112 + i))
-        MAP_CFG[14 * 128 + i] = { r = 16, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 20, 0)), CYAN, 48, 1.2, Vector3.new(3, 3, 3), fd(120))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 17, -16)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(124))
-    MAP_CFG[14 * 256] = { room = ROOMS[((14 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(112 / 3) % 24) + 1].label = "MAP_14"
-    DOOR_STATE.left = 16
-    DOOR_STATE.right = 12
-end
--- >>>>>>>>>> 第 14 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 15 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 15 / 18 段
--- 传送动画 2/4·折跃推进 / 三层折跃波 + 圣光尘 + 人逐帧被送过去
-local function seer_15_warpB(F, base, destPos, landPos)
-    local c = base
-    local p1 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进01", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Marble, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-26.8, 12, 8.0)) * CFrame.Angles(0, -2.85, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Back, fd(122))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-26.8, 12, 8.0)) * CFrame.Angles(0, -2.85, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(123))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-26.8, 12, 8.0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(124))
-    local cfg1 = { room = ROOMS[((15 + 1) % 15) + 1], frame = 122, r = 28.0 }
-    FRAMES[(math.floor(122 / 3) % 24) + 1].delay = fd(124)
-    FRAMES[(math.floor(122 / 3) % 24) + 1].label = "SEER_15_" .. tostring(1)
-    DOOR_STATE.frame = fd(122)
-    MAP_CFG[15 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进02", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Metal, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-29.9, 16, -16.1)) * CFrame.Angles(0, -3.635, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Sine, fd(125))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-29.9, 16, -16.1)) * CFrame.Angles(0, -3.635, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(126))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-29.9, 16, -16.1) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(127))
-    local cfg2 = { room = ROOMS[((15 + 2) % 15) + 1], frame = 125, r = 34.0 }
-    FRAMES[(math.floor(125 / 3) % 24) + 1].delay = fd(127)
-    FRAMES[(math.floor(125 / 3) % 24) + 1].label = "SEER_15_" .. tostring(2)
-    DOOR_STATE.frame = fd(125)
-    MAP_CFG[15 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进03", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Glass, Color = GALAXY, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-11.5, 20, -38.3)) * CFrame.Angles(0, -4.421, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Quart, fd(128))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-11.5, 20, -38.3)) * CFrame.Angles(0, -4.421, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(129))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-11.5, 20, -38.3) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(130))
-    local cfg3 = { room = ROOMS[((15 + 3) % 15) + 1], frame = 128, r = 40.0 }
-    FRAMES[(math.floor(128 / 3) % 24) + 1].delay = fd(130)
-    FRAMES[(math.floor(128 / 3) % 24) + 1].label = "SEER_15_" .. tostring(3)
-    DOOR_STATE.frame = fd(128)
-    MAP_CFG[15 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进04", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(13.3, 24, -24.7)) * CFrame.Angles(0, -5.206, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(131))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(13.3, 24, -24.7)) * CFrame.Angles(0, -5.206, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(132))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(13.3, 24, -24.7) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(133))
-    local cfg4 = { room = ROOMS[((15 + 4) % 15) + 1], frame = 131, r = 28.1 }
-    FRAMES[(math.floor(131 / 3) % 24) + 1].delay = fd(133)
-    FRAMES[(math.floor(131 / 3) % 24) + 1].label = "SEER_15_" .. tostring(4)
-    DOOR_STATE.frame = fd(131)
-    MAP_CFG[15 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进05", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Marble, Color = CYAN, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = CYAN, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(32.6, 12, -9.8)) * CFrame.Angles(0, -5.992, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Bounce, fd(134))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(32.6, 12, -9.8)) * CFrame.Angles(0, -5.992, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(135))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(32.6, 12, -9.8) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(136))
-    local cfg5 = { room = ROOMS[((15 + 5) % 15) + 1], frame = 134, r = 34.0 }
-    FRAMES[(math.floor(134 / 3) % 24) + 1].delay = fd(136)
-    FRAMES[(math.floor(134 / 3) % 24) + 1].label = "SEER_15_" .. tostring(5)
-    DOOR_STATE.frame = fd(134)
-    MAP_CFG[15 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进06", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Metal, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(35.2, 16, 19.0)) * CFrame.Angles(0, -6.777, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Back, fd(137))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(35.2, 16, 19.0)) * CFrame.Angles(0, -6.777, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(138))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(35.2, 16, 19.0) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(139))
-    local cfg6 = { room = ROOMS[((15 + 6) % 15) + 1], frame = 137, r = 40.0 }
-    FRAMES[(math.floor(137 / 3) % 24) + 1].delay = fd(139)
-    FRAMES[(math.floor(137 / 3) % 24) + 1].label = "SEER_15_" .. tostring(6)
-    DOOR_STATE.frame = fd(137)
-    MAP_CFG[15 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_传送动画 2/4·折跃推进07", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Glass, Color = GALAXY, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = NEBULA, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(8.0, 20, 26.8)) * CFrame.Angles(0, -7.562, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Sine, fd(140))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(8.0, 20, 26.8)) * CFrame.Angles(0, -7.562, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(141))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(8.0, 20, 26.8) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(142))
-    local cfg7 = { room = ROOMS[((15 + 7) % 15) + 1], frame = 140, r = 28.0 }
-    FRAMES[(math.floor(140 / 3) % 24) + 1].delay = fd(142)
-    FRAMES[(math.floor(140 / 3) % 24) + 1].label = "SEER_15_" .. tostring(7)
-    DOOR_STATE.frame = fd(140)
-    MAP_CFG[15 * 16 + 7] = cfg7
-
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = CYAN, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 44, 44) }, 0.9, Enum.EasingStyle.Bounce, fd(122))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = ICE, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 22, 2, math.sin(a) * 22)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(122 + i))
-        MAP_CFG[15 * 128 + i] = { r = 22, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 20, 0)), GALAXY, 48, 1.2, Vector3.new(3, 3, 3), fd(130))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 17, -22)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(134))
-    MAP_CFG[15 * 256] = { room = ROOMS[((15 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(122 / 3) % 24) + 1].label = "MAP_15"
-    DOOR_STATE.left = 22
-    DOOR_STATE.right = 12
-    local hrp = getHRP()
-    if hrp then
-        tw(hrp, { CFrame = CFrame.new(landPos, landPos + Vector3.new(0, 0, -1)) }, 2.0, Enum.EasingStyle.Back, 1.45)
-    end
-    for k = 0, 2 do
-        local w = put(F, { Name = "SeerWave", Shape = Enum.PartType.Wedge, Size = Vector3.new(20, 1.2, 2), CFrame = CFrame.new(base + Vector3.new(0, 10 + k * 3, 14)), Material = Enum.Material.Neon, Color = k == 0 and CYAN or GOLD2, Transparency = 0.45 })
-        tw(w, { CFrame = CFrame.new(base + Vector3.new(0, 10 + k * 3, -100)) }, 1.35, Enum.EasingStyle.Sine, 2.0 + k * 0.22)
-    end
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local d = put(F, { Name = "SeerDust", Size = Vector3.new(2, 2, 12), CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 18, 6 + (i % 3) * 4, 30)), Material = Enum.Material.Glass, Color = STEEL2, Transparency = 0.5 })
-        tw(d, { CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 18, 6 + (i % 3) * 4, -80)) }, 1.3, Enum.EasingStyle.Linear, 2.25 + i * 0.05)
-    end
-    FRAMES[15].label = "WARP_MOVE"
-    DOOR_STATE.frame = fd(122)
-end
-    MAP_CFG[15 * 512 + 0] = { frame = 15 * 12 + 0, sky = SKY }
--- >>>>>>>>>> 第 15 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 16 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 16 / 18 段
--- 传送动画 3/4·终点承台 / CanCollide=true 实体圆台 + 护栏, 人固定不掉
-local function seer_16_warpC(L, destPos)
-    local c = destPos
-    local p1 = put(L, {
-        Name = "Seer_承台·实心圆台", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e1 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-19.9, 14, 5.0)) * CFrame.Angles(0, -3.04, 0), Size = Vector3.new(5, 44, 44) }, 0.85, Enum.EasingStyle.Sine, fd(132))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-19.9, 14, 5.0)) * CFrame.Angles(0, -3.04, 0), Size = Vector3.new(3.0, 0.6, 26.4) }, 0.8, Enum.EasingStyle.Sine, fd(133))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-19.9, 14, 5.0) + Vector3.new(0, 22.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(134))
-    local cfg1 = { room = ROOMS[((16 + 1) % 15) + 1], frame = 132, r = 20.5 }
-    FRAMES[(math.floor(132 / 3) % 24) + 1].delay = fd(134)
-    FRAMES[(math.floor(132 / 3) % 24) + 1].label = "SEER_16_" .. tostring(1)
-    DOOR_STATE.frame = fd(132)
-    MAP_CFG[16 * 16 + 1] = cfg1
-
-    local p2 = put(L, {
-        Name = "Seer_护栏·实体01", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = GOLD, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e2 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g2 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-20.2, 18, -13.4)) * CFrame.Angles(0, -3.825, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Quart, fd(135))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-20.2, 18, -13.4)) * CFrame.Angles(0, -3.825, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(136))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-20.2, 18, -13.4) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(137))
-    local cfg2 = { room = ROOMS[((16 + 2) % 15) + 1], frame = 135, r = 24.2 }
-    FRAMES[(math.floor(135 / 3) % 24) + 1].delay = fd(137)
-    FRAMES[(math.floor(135 / 3) % 24) + 1].label = "SEER_16_" .. tostring(2)
-    DOOR_STATE.frame = fd(135)
-    MAP_CFG[16 * 16 + 2] = cfg2
-
-    local p3 = put(L, {
-        Name = "Seer_护栏·实体02", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e3 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g3 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(-3.2, 22, -28.8)) * CFrame.Angles(0, -4.611, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Elastic, fd(138))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(-3.2, 22, -28.8)) * CFrame.Angles(0, -4.611, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(139))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(-3.2, 22, -28.8) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(140))
-    local cfg3 = { room = ROOMS[((16 + 3) % 15) + 1], frame = 138, r = 29.0 }
-    FRAMES[(math.floor(138 / 3) % 24) + 1].delay = fd(140)
-    FRAMES[(math.floor(138 / 3) % 24) + 1].label = "SEER_16_" .. tostring(3)
-    DOOR_STATE.frame = fd(138)
-    MAP_CFG[16 * 16 + 3] = cfg3
-
-    local p4 = put(L, {
-        Name = "Seer_护栏·实体03", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e4 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g4 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(12.6, 26, -12.5)) * CFrame.Angles(0, -5.396, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Bounce, fd(141))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(12.6, 26, -12.5)) * CFrame.Angles(0, -5.396, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(142))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(12.6, 26, -12.5) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(143))
-    local cfg4 = { room = ROOMS[((16 + 4) % 15) + 1], frame = 141, r = 17.7 }
-    FRAMES[(math.floor(141 / 3) % 24) + 1].delay = fd(143)
-    FRAMES[(math.floor(141 / 3) % 24) + 1].label = "SEER_16_" .. tostring(4)
-    DOOR_STATE.frame = fd(141)
-    MAP_CFG[16 * 16 + 4] = cfg4
-
-    local p5 = put(L, {
-        Name = "Seer_护栏·实体04", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Metal, Color = HULL, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e5 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(25.9, 14, 0.4)) * CFrame.Angles(0, -6.182, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Back, fd(144))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(25.9, 14, 0.4)) * CFrame.Angles(0, -6.182, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(145))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(25.9, 14, 0.4) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(146))
-    local cfg5 = { room = ROOMS[((16 + 5) % 15) + 1], frame = 144, r = 25.9 }
-    FRAMES[(math.floor(144 / 3) % 24) + 1].delay = fd(146)
-    FRAMES[(math.floor(144 / 3) % 24) + 1].label = "SEER_16_" .. tostring(5)
-    DOOR_STATE.frame = fd(144)
-    MAP_CFG[16 * 16 + 5] = cfg5
-
-    local p6 = put(L, {
-        Name = "Seer_护栏·实体05", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = GOLD, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e6 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g6 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = GOLD, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(24.8, 18, 23.2)) * CFrame.Angles(0, -6.967, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Sine, fd(147))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(24.8, 18, 23.2)) * CFrame.Angles(0, -6.967, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(148))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(24.8, 18, 23.2) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(149))
-    local cfg6 = { room = ROOMS[((16 + 6) % 15) + 1], frame = 147, r = 34.0 }
-    FRAMES[(math.floor(147 / 3) % 24) + 1].delay = fd(149)
-    FRAMES[(math.floor(147 / 3) % 24) + 1].label = "SEER_16_" .. tostring(6)
-    DOOR_STATE.frame = fd(147)
-    MAP_CFG[16 * 16 + 6] = cfg6
-
-    local p7 = put(L, {
-        Name = "Seer_护栏·实体06", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e7 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g7 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(2.0, 22, 22.9)) * CFrame.Angles(0, -7.752, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Quart, fd(150))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(2.0, 22, 22.9)) * CFrame.Angles(0, -7.752, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(151))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(2.0, 22, 22.9) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(152))
-    local cfg7 = { room = ROOMS[((16 + 7) % 15) + 1], frame = 150, r = 23.0 }
-    FRAMES[(math.floor(150 / 3) % 24) + 1].delay = fd(152)
-    FRAMES[(math.floor(150 / 3) % 24) + 1].label = "SEER_16_" .. tostring(7)
-    DOOR_STATE.frame = fd(150)
-    MAP_CFG[16 * 16 + 7] = cfg7
-
-    local p8 = put(L, {
-        Name = "Seer_护栏·实体07", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Marble, Color = PLAT, Transparency = 0.24,
-        CanCollide = true,
-    })
-    local e8 = put(L, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g8 = put(L, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p8.CFrame, Material = Enum.Material.Neon, Color = PLAT, Transparency = 0.42 })
-    tw(p8, { CFrame = CFrame.new(c + Vector3.new(-16.4, 26, 23.2)) * CFrame.Angles(0, -8.538, 0), Size = Vector3.new(1.8, 9, 7) }, 0.85, Enum.EasingStyle.Elastic, fd(153))
-    tw(e8, { CFrame = CFrame.new(c + Vector3.new(-16.4, 26, 23.2)) * CFrame.Angles(0, -8.538, 0), Size = Vector3.new(1.1, 0.6, 4.2) }, 0.8, Enum.EasingStyle.Sine, fd(154))
-    tw(g8, { CFrame = CFrame.new(c + Vector3.new(-16.4, 26, 23.2) + Vector3.new(0, 4.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(155))
-    local cfg8 = { room = ROOMS[((16 + 8) % 15) + 1], frame = 153, r = 28.4 }
-    FRAMES[(math.floor(153 / 3) % 24) + 1].delay = fd(155)
-    FRAMES[(math.floor(153 / 3) % 24) + 1].label = "SEER_16_" .. tostring(8)
-    DOOR_STATE.frame = fd(153)
-    MAP_CFG[16 * 16 + 8] = cfg8
-
-    local deck = put(L, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = HULL, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 40, 40) }, 0.9, Enum.EasingStyle.Bounce, fd(132))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(L, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = GOLD, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 20, 2, math.sin(a) * 20)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(132 + i))
-        MAP_CFG[16 * 128 + i] = { r = 20, a = a, deck = "solid" }
-    end
-    lamp(L, CFrame.new(c + Vector3.new(0, 22, 0)), ICE, 48, 1.2, Vector3.new(3, 3, 3), fd(140))
-    local sign = put(L, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = ICE, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 19, -20)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(144))
-    MAP_CFG[16 * 256] = { room = ROOMS[((16 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(132 / 3) % 24) + 1].label = "MAP_16"
-    DOOR_STATE.left = 20
-    DOOR_STATE.right = 14
-end
--- >>>>>>>>>> 第 16 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 17 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 17 / 18 段
--- 传送动画 4/4·落地余韵 / 双层涟漪 余烬 压边石 星屑 光棱 / 可消失回环
-local function seer_17_warpD(F, base, destPos)
-    local c = destPos
-    local p1 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵01", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -30, 0)),
-        Material = Enum.Material.Glass, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e1 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g1 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p1.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p1, { CFrame = CFrame.new(c + Vector3.new(-27.9, 4, 3.5)) * CFrame.Angles(0, -3.23, 0), Size = Vector3.new(3, 2.0, 6) }, 0.85, Enum.EasingStyle.Quart, fd(142))
-    tw(e1, { CFrame = CFrame.new(c + Vector3.new(-27.9, 4, 3.5)) * CFrame.Angles(0, -3.23, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(143))
-    tw(g1, { CFrame = CFrame.new(c + Vector3.new(-27.9, 4, 3.5) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(144))
-    local cfg1 = { room = ROOMS[((17 + 1) % 15) + 1], frame = 142, r = 28.1 }
-    FRAMES[(math.floor(142 / 3) % 24) + 1].delay = fd(144)
-    FRAMES[(math.floor(142 / 3) % 24) + 1].label = "SEER_17_" .. tostring(1)
-    DOOR_STATE.frame = fd(142)
-    MAP_CFG[17 * 16 + 1] = cfg1
-
-    local p2 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵02", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -31, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e2 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g2 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p2.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p2, { CFrame = CFrame.new(c + Vector3.new(-21.8, 8, -20.1)) * CFrame.Angles(0, -4.015, 0), Size = Vector3.new(5, 3.5, 9) }, 0.85, Enum.EasingStyle.Elastic, fd(145))
-    tw(e2, { CFrame = CFrame.new(c + Vector3.new(-21.8, 8, -20.1)) * CFrame.Angles(0, -4.015, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(146))
-    tw(g2, { CFrame = CFrame.new(c + Vector3.new(-21.8, 8, -20.1) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(147))
-    local cfg2 = { room = ROOMS[((17 + 2) % 15) + 1], frame = 145, r = 29.7 }
-    FRAMES[(math.floor(145 / 3) % 24) + 1].delay = fd(147)
-    FRAMES[(math.floor(145 / 3) % 24) + 1].label = "SEER_17_" .. tostring(2)
-    DOOR_STATE.frame = fd(145)
-    MAP_CFG[17 * 16 + 2] = cfg2
-
-    local p3 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵03", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -32, 0)),
-        Material = Enum.Material.Marble, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e3 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g3 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p3.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p3, { CFrame = CFrame.new(c + Vector3.new(3.5, 12, -33.8)) * CFrame.Angles(0, -4.801, 0), Size = Vector3.new(7, 5.0, 12) }, 0.85, Enum.EasingStyle.Bounce, fd(148))
-    tw(e3, { CFrame = CFrame.new(c + Vector3.new(3.5, 12, -33.8)) * CFrame.Angles(0, -4.801, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(149))
-    tw(g3, { CFrame = CFrame.new(c + Vector3.new(3.5, 12, -33.8) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(150))
-    local cfg3 = { room = ROOMS[((17 + 3) % 15) + 1], frame = 148, r = 34.0 }
-    FRAMES[(math.floor(148 / 3) % 24) + 1].delay = fd(150)
-    FRAMES[(math.floor(148 / 3) % 24) + 1].label = "SEER_17_" .. tostring(3)
-    DOOR_STATE.frame = fd(148)
-    MAP_CFG[17 * 16 + 3] = cfg3
-
-    local p4 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵04", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -33, 0)),
-        Material = Enum.Material.Metal, Color = GALAXY, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e4 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.5 })
-    local g4 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p4.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.42 })
-    tw(p4, { CFrame = CFrame.new(c + Vector3.new(21.5, 16, -12.0)) * CFrame.Angles(0, -5.586, 0), Size = Vector3.new(3, 6.5, 6) }, 0.85, Enum.EasingStyle.Back, fd(151))
-    tw(e4, { CFrame = CFrame.new(c + Vector3.new(21.5, 16, -12.0)) * CFrame.Angles(0, -5.586, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(152))
-    tw(g4, { CFrame = CFrame.new(c + Vector3.new(21.5, 16, -12.0) + Vector3.new(0, 3.2, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(153))
-    local cfg4 = { room = ROOMS[((17 + 4) % 15) + 1], frame = 151, r = 24.6 }
-    FRAMES[(math.floor(151 / 3) % 24) + 1].delay = fd(153)
-    FRAMES[(math.floor(151 / 3) % 24) + 1].label = "SEER_17_" .. tostring(4)
-    DOOR_STATE.frame = fd(151)
-    MAP_CFG[17 * 16 + 4] = cfg4
-
-    local p5 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵05", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -34, 0)),
-        Material = Enum.Material.Glass, Color = GOLD2, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e5 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.5 })
-    local g5 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p5.CFrame, Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.42 })
-    tw(p5, { CFrame = CFrame.new(c + Vector3.new(33.9, 4, 9.0)) * CFrame.Angles(0, -6.372, 0), Size = Vector3.new(5, 2.0, 9) }, 0.85, Enum.EasingStyle.Sine, fd(154))
-    tw(e5, { CFrame = CFrame.new(c + Vector3.new(33.9, 4, 9.0)) * CFrame.Angles(0, -6.372, 0), Size = Vector3.new(3.0, 0.6, 5.4) }, 0.8, Enum.EasingStyle.Sine, fd(155))
-    tw(g5, { CFrame = CFrame.new(c + Vector3.new(33.9, 4, 9.0) + Vector3.new(0, 1.0, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(156))
-    local cfg5 = { room = ROOMS[((17 + 5) % 15) + 1], frame = 154, r = 35.1 }
-    FRAMES[(math.floor(154 / 3) % 24) + 1].delay = fd(156)
-    FRAMES[(math.floor(154 / 3) % 24) + 1].label = "SEER_17_" .. tostring(5)
-    DOOR_STATE.frame = fd(154)
-    MAP_CFG[17 * 16 + 5] = cfg5
-
-    local p6 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵06", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -35, 0)),
-        Material = Enum.Material.Neon, Color = ICE, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e6 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.5 })
-    local g6 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p6.CFrame, Material = Enum.Material.Neon, Color = ICE, Transparency = 0.42 })
-    tw(p6, { CFrame = CFrame.new(c + Vector3.new(25.7, 8, 36.7)) * CFrame.Angles(0, -7.157, 0), Size = Vector3.new(7, 3.5, 12) }, 0.85, Enum.EasingStyle.Quart, fd(157))
-    tw(e6, { CFrame = CFrame.new(c + Vector3.new(25.7, 8, 36.7)) * CFrame.Angles(0, -7.157, 0), Size = Vector3.new(4.2, 0.6, 7.2) }, 0.8, Enum.EasingStyle.Sine, fd(158))
-    tw(g6, { CFrame = CFrame.new(c + Vector3.new(25.7, 8, 36.7) + Vector3.new(0, 1.8, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(159))
-    local cfg6 = { room = ROOMS[((17 + 6) % 15) + 1], frame = 157, r = 44.8 }
-    FRAMES[(math.floor(157 / 3) % 24) + 1].delay = fd(159)
-    FRAMES[(math.floor(157 / 3) % 24) + 1].label = "SEER_17_" .. tostring(6)
-    DOOR_STATE.frame = fd(157)
-    MAP_CFG[17 * 16 + 6] = cfg6
-
-    local p7 = put(F, {
-        Name = "Seer_传送动画 4/4·落地余韵07", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -36, 0)),
-        Material = Enum.Material.Marble, Color = HULL, Transparency = 0.24,
-        CanCollide = false,
-    })
-    local e7 = put(F, { Name = "SeerEdge", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = GALAXY, Transparency = 0.5 })
-    local g7 = put(F, { Name = "SeerNode", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = p7.CFrame, Material = Enum.Material.Neon, Color = HULL, Transparency = 0.42 })
-    tw(p7, { CFrame = CFrame.new(c + Vector3.new(-2.5, 12, 33.9)) * CFrame.Angles(0, -7.942, 0), Size = Vector3.new(3, 5.0, 6) }, 0.85, Enum.EasingStyle.Elastic, fd(160))
-    tw(e7, { CFrame = CFrame.new(c + Vector3.new(-2.5, 12, 33.9)) * CFrame.Angles(0, -7.942, 0), Size = Vector3.new(1.8, 0.6, 3.6) }, 0.8, Enum.EasingStyle.Sine, fd(161))
-    tw(g7, { CFrame = CFrame.new(c + Vector3.new(-2.5, 12, 33.9) + Vector3.new(0, 2.5, 0)), Size = Vector3.new(1.6, 1.6, 1.6) }, 0.8, Enum.EasingStyle.Elastic, fd(162))
-    local cfg7 = { room = ROOMS[((17 + 7) % 15) + 1], frame = 160, r = 34.0 }
-    FRAMES[(math.floor(160 / 3) % 24) + 1].delay = fd(162)
-    FRAMES[(math.floor(160 / 3) % 24) + 1].label = "SEER_17_" .. tostring(7)
-    DOOR_STATE.frame = fd(160)
-    MAP_CFG[17 * 16 + 7] = cfg7
-    local deck = put(F, { Name = "SeerMapDeck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -26, 0)), Material = Enum.Material.Metal, Color = GOLD2, CanCollide = true, Transparency = 0.16 })
-    tw(deck, { CFrame = CFrame.new(c + Vector3.new(0, -2, 0)), Size = Vector3.new(2, 52, 52) }, 0.9, Enum.EasingStyle.Bounce, fd(142))
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local rail = put(F, { Name = "SeerMapRail", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c), Material = Enum.Material.Metal, Color = ICE, CanCollide = true, Transparency = 0.3 })
-        tw(rail, { CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 26, 2, math.sin(a) * 26)) * CFrame.Angles(0, -a, 0), Size = Vector3.new(3, 1, 8) }, 0.8, Enum.EasingStyle.Sine, fd(142 + i))
-        MAP_CFG[17 * 128 + i] = { r = 26, a = a, deck = "solid" }
-    end
-    lamp(F, CFrame.new(c + Vector3.new(0, 12, 0)), HULL, 48, 1.2, Vector3.new(3, 3, 3), fd(150))
-    local sign = put(F, { Name = "SeerMapSign", Shape = Enum.PartType.Block, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(c + Vector3.new(0, -10, 0)), Material = Enum.Material.Neon, Color = HULL, Transparency = 0.38 })
-    tw(sign, { CFrame = CFrame.new(c + Vector3.new(0, 9, -26)), Size = Vector3.new(9, 2, 0.8) }, 0.8, Enum.EasingStyle.Back, fd(154))
-    MAP_CFG[17 * 256] = { room = ROOMS[((17 - 5) % 15) + 1], sky = SKY, solid = true }
-    FRAMES[(math.floor(142 / 3) % 24) + 1].label = "MAP_17"
-    DOOR_STATE.left = 26
-    DOOR_STATE.right = 4
-    for ring = 0, 1 do
-        for i = 0, 7 do
-            local a = (i / 8) * math.pi * 2 + ring * 0.39
-            local p = put(F, { Name = "SeerEcho", Shape = Enum.PartType.Wedge, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(destPos + Vector3.new(0, -1, 0)), Material = Enum.Material.Metal, Color = ring == 0 and GOLD or GOLD2, Transparency = 0.55 })
-            tw(p, { CFrame = CFrame.new(destPos + Vector3.new(math.cos(a) * (18 + ring * 10), -1, math.sin(a) * (18 + ring * 10))) * CFrame.Angles(0, -a, 0), Size = Vector3.new(4, 1.5, 6) }, 0.8, Enum.EasingStyle.Elastic, 3.25 + i * 0.03 + ring * 0.12)
+local function openMain()
+    if expanded or morphing then return end
+    expanded, morphing = true, true
+    sfx("open")
+    BlurFX.Enabled = true
+    TweenService:Create(BlurFX, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = CFG.BlurSize }):Play()
+    Main.Visible = false
+    SideControls.Visible = false
+    Island.Visible = true
+    TweenService:Create(IslandInner, TweenInfo.new(0.18), { GroupTransparency = 1 }):Play()
+    local tw = TweenService:Create(Island,
+        TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        { AnchorPoint = Vector2.new(0.5, 0.5), Position = Main.Position, Size = Main.Size })
+    tw:Play()
+    TweenService:Create(islandCorner, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { CornerRadius = UDim.new(0, 22) }):Play()
+    TweenService:Create(islandStroke, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+        { Thickness = 2.5 }):Play()
+    tw.Completed:Connect(function()
+        if not expanded then return end
+        Main.Visible = true
+        Island.Visible = false
+        TopInfoLayer.Visible = true
+        if renderCategory then renderCategory(APP.currentCat or 1) end
+        -- 内容分层回弹入场
+        local group = { Sidebar, Content, StatusBar }
+        for i, o in ipairs(group) do
+            local orig = o.Position
+            o.Position = UDim2.new(orig.X.Scale, orig.X.Offset,
+                orig.Y.Scale, orig.Y.Offset + 18)
+            TweenService:Create(o,
+                TweenInfo.new(0.5 + i * 0.07, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+                { Position = orig }):Play()
         end
-    end
-    for i = 0, 11 do
-        local a = (i / 12) * math.pi * 2
-        local p = put(F, { Name = "SeerEmber", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(destPos + Vector3.new(math.cos(a) * 20, 0, math.sin(a) * 20)), Material = Enum.Material.Neon, Color = GOLD2, Transparency = 0.45 })
-        tw(p, { CFrame = CFrame.new(destPos + Vector3.new(math.cos(a) * 26, 24 + (i % 4) * 5, math.sin(a) * 26)) * CFrame.Angles(0, a, 0), Size = Vector3.new(2, 2, 2) }, 1.05, Enum.EasingStyle.Sine, 2.8 + i * 0.05)
-    end
-    for i = 0, 7 do
-        local a = (i / 8) * math.pi * 2
-        local s = put(F, { Name = "SeerStar", Shape = Enum.PartType.Ball, Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(destPos + Vector3.new(0, 16, 0)), Material = Enum.Material.Neon, Color = i % 2 == 0 and ICE or HULL, Transparency = 0.35 })
-        tw(s, { CFrame = CFrame.new(destPos + Vector3.new(math.cos(a) * 24, 30 + (i % 3) * 6, math.sin(a) * 24)), Size = Vector3.new(1.8, 1.8, 1.8) }, 0.8, Enum.EasingStyle.Elastic, 3.0 + i * 0.06)
-    end
-end
--- >>>>>>>>>> 第 17 段结束 <<<<<<<<<<
--- >>>>>>>>>> 第 18 段开始 <<<<<<<<<<
--- 代号: 赛尔号 SE-A015 | 第 18 / 18 段
--- 总调度与自动启动
-playTransit = function()
-    local hrp = getHRP()
-    if not hrp then return end
-    local hum = getHum()
-    if fxFolder then pcall(function() fxFolder:Destroy() end) end
-    if landFolder then pcall(function() landFolder:Destroy() end) end
-    fxFolder = Instance.new("Folder")
-    fxFolder.Name = "SeerShipFX"
-    landFolder = Instance.new("Folder")
-    landFolder.Name = "SeerLandDeck"
-    pcall(function()
-        fxFolder.Parent = workspace
-        landFolder.Parent = workspace
-
-
-    end)
-    if not homeBase then homeBase = hrp.CFrame.Position end
-    local base = homeBase + Vector3.new(0, SKY, 0)
-    local startPos = base + Vector3.new(0, 17, 0)
-    local destPos = base + Vector3.new(0, 0, -70)
-    local landPos = destPos + Vector3.new(0, 19.5, 0)
-    state = "shown"
-    setStatus("赛尔号 SE-A015 · 全船在线", "收")
-    DOOR_STATE.sensor = "感应中"
-    DOOR_STATE.auth = "已通过"
-    lockPlayer(hrp, hum)
-    pcall(function()
-
-
-
-        hrp.CFrame = CFrame.new(startPos, startPos + Vector3.new(0, 0, -1))
-    end)
-    seer_05_galaxy(fxFolder, base)
-    seer_06_hull(fxFolder, base)
-    seer_07_armor(fxFolder, base)
-    seer_08_thrust(fxFolder, base)
-    seer_09_bridge(fxFolder, base)
-    seer_10_reactor(fxFolder, base)
-    seer_11_rooms(fxFolder, base)
-    seer_12_doorA(fxFolder, base)
-    seer_13_doorB(fxFolder, base)
-
-
-
-
-    seer_14_warpA(fxFolder, base)
-    seer_15_warpB(fxFolder, base, destPos, landPos)
-    seer_16_warpC(landFolder, destPos)
-    seer_17_warpD(fxFolder, base, destPos)
-    pcall(function()
-        local anchor = Instance.new("Part")
-        anchor.Name = "LandTimer"
-        anchor.Anchored = true
-        anchor.Transparency = 1
-        anchor.CanCollide = false
-        anchor.Size = Vector3.new(0.2, 0.2, 0.2)
-
-
-
-
-        anchor.Parent = fxFolder
-        local done = TweenService:Create(anchor, TweenInfo.new(0.01, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 3.55), { Size = Vector3.new(0.4, 0.4, 0.4) })
-        if done.Completed then
-            pcall(function()
-                done.Completed:Connect(function()
-                    if state == "shown" then releasePlayer(getHRP(), getHum()) end
-                end)
-            end)
-        end
-        done:Play()
+        morphing = false
     end)
 end
-
-
-
-pcall(function()
-    if playTransit then playTransit() end
+local function closeMain()
+    if not expanded or morphing then return end
+    expanded, morphing = false, true
+    sfx("close")
+    TopInfoLayer.Visible = false
+    TweenService:Create(BlurFX, TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        { Size = 0 }):Play()
+    task.delay(0.18, function()
+        Main.Visible = false
+        Island.Visible = true
+        Island.AnchorPoint = Vector2.new(0.5, 0.5)
+        Island.Position = Main.Position
+        Island.Size = Main.Size
+        islandCorner.CornerRadius = UDim.new(0, 22)
+        islandStroke.Thickness = 2.5
+        IslandInner.GroupTransparency = 1
+        local tw = TweenService:Create(Island,
+            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14),
+              Size = UDim2.fromOffset(CFG.IslandW, CFG.IslandH) })
+        tw:Play()
+        TweenService:Create(islandCorner,
+            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { CornerRadius = UDim.new(0, CFG.IslandH / 2) }):Play()
+        TweenService:Create(islandStroke,
+            TweenInfo.new(CFG.OpenTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+            { Thickness = 1.5 }):Play()
+        tw.Completed:Connect(function()
+            if expanded then return end
+            TweenService:Create(IslandInner, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+                { GroupTransparency = 0 }):Play()
+            BlurFX.Enabled = false
+            morphing = false
+        end)
+    end)
+end
+MinusCircle.Activated:Connect(closeMain)
+local swipeStartY
+SwipeBar.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.Touch
+        or i.UserInputType == Enum.UserInputType.MouseButton1 then
+        swipeStartY = i.Position.Y
+    end
+end)
+SwipeBar.InputEnded:Connect(function(i)
+    if not swipeStartY then return end
+    if i.UserInputType == Enum.UserInputType.Touch
+        or i.UserInputType == Enum.UserInputType.MouseButton1 then
+        local dy = i.Position.Y - swipeStartY
+        swipeStartY = nil
+        if dy < -30 then closeMain() end
+    end
+end)
+local islandTouch, islandStart, islandMoved
+Island.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.Touch
+        or i.UserInputType == Enum.UserInputType.MouseButton1 then
+        if islandTouch then return end
+        islandTouch, islandStart, islandMoved = i, i.Position, false
+    end
+end)
+addConn(UIS.InputChanged, function(i)
+    if i ~= islandTouch then return end
+    if i.UserInputType == Enum.UserInputType.Touch then
+        if (i.Position - islandStart).Magnitude > 10 then islandMoved = true end
+    elseif i.UserInputType == Enum.UserInputType.MouseMovement then
+        local m = UIS:GetMouseLocation()
+        if (Vector2.new(m.X, m.Y) - islandStart).Magnitude > 10 then islandMoved = true end
+    end
+end)
+local function islandRelease(i)
+    if i ~= islandTouch then return end
+    local wasMoved = islandMoved
+    islandTouch, islandStart, islandMoved = nil, nil, false
+    if not wasMoved then if expanded then closeMain() else openMain() end end
+end
+addConn(UIS.TouchEnded, islandRelease)
+addConn(UIS.InputEnded, function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then islandRelease(i) end
 end)
 
+-- ==================== 功能注册表：14 类 155 项 ====================
+-- 编码 T=开关 S=滑动 D=下拉 B=按钮 N=信息；每项都有真实名称与状态
+-- >>>>>>>>>> 第 09 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 10 段 / 共 17 段 —— 功能注册表·14类155项 <<<<<<<<<<
+local CATS = {
+    "星轨·FOV", "自瞄", "ESP透视", "子弹·枪械", "自动格挡·反制",
+    "战斗辅助", "玩家·移动", "角色能力", "传送·物体", "视觉·环境",
+    "动画·表情", "信息·账户", "设置·界面", "杂项",
+}
+local RAW = {
+    { -- 1 星轨·FOV (14)
+        "T:显示FOV圆圈", "S:FOV半径:50:300:130", "S:圆圈转速:10:180:55",
+        "S:自瞄平滑:1:30:12", "D:躲避模式:左右/后撤/跳跃/绕圈", "T:圈内自瞄",
+        "T:蓝色标记躲避", "T:扣血才躲", "S:扣血窗口:2:10:5", "S:躲避力度:20:100:55",
+        "S:躲避时长:1:8:3", "T:圈内有敌变亮", "T:鼠标操作暂停自瞄", "B:重置星轨",
+    },
+    { -- 2 自瞄 (16)
+        "T:自瞄总开关", "D:瞄准部位:Head/HumanoidRootPart/UpperTorso",
+        "S:最大距离:100:2000:800", "S:预判(毫秒):0:500:150", "T:忽略队友", "T:只打敌人",
+        "T:穿墙自瞄", "T:平滑转向", "T:目标切换", "T:对敌转向", "T:准星", "T:射击按钮",
+        "D:锁定模式:相机/鼠标/触摸", "D:FOV位置:准星/鼠标", "T:玩家自瞄", "T:NPC自瞄",
+    },
+    { -- 3 ESP透视 (14)
+        "T:ESP总开关", "T:显示名称", "T:显示方框", "T:显示血量", "T:显示距离",
+        "T:显示射线", "D:射线位置:上/中/下", "S:射线粗细:0:10:1", "T:队伍颜色",
+        "T:穿墙显示", "T:队伍ESP", "T:NPC ESP", "B:加载通用ESP", "B:清除所有ESP",
+    },
+    { -- 4 子弹·枪械 (12)
+        "T:子弹追踪", "D:追踪方法:Raycast/相机/鼠标", "S:命中几率:0:100:100",
+        "T:穿墙追踪", "T:显示目标框", "T:显示追踪线", "T:无后坐力", "T:快速开镜",
+        "T:子弹无阻力无下坠", "T:自定义射速", "S:射速(秒/发):1:50:5", "T:半自动改全自动",
+    },
+    { -- 5 自动格挡·反制 (14)
+        "T:自动格挡", "S:检测距离:5:45:15", "S:Sound Timer:1:10:3", "T:Wall Check",
+        "T:面向检查", "S:Facing Dot:-10:10:-1", "T:Hitbox Dragging", "S:拖拽时长:1:10:3",
+        "T:自定义范围可视化", "T:默认范围可视化", "D:格挡模式:Guest1337/007n7",
+        "T:自动出拳", "S:出拳延迟:1:10:5", "T:反击晕",
+    },
+    { -- 6 战斗辅助 (14)
+        "T:范围攻击", "S:攻击范围:3:45:12", "T:攻击玩家", "T:攻击NPC", "T:Hitbox扩展",
+        "S:Reach:1:45:2", "T:Killers Aimbot", "T:M1 Aimbot", "T:Charge Aimbot",
+        "T:Crystal静默自瞄", "T:假格挡", "T:Dussker静默自瞄", "T:Two Time背刺", "T:自动射击",
+    },
+    { -- 7 玩家·移动 (18)
+        "S:移动速度:1:200:16", "T:无限跳跃", "S:跳跃高度:1:200:50", "T:超级跳",
+        "S:跳跃倍率:1:10:1", "S:跳跃力量:0:200:0", "S:飞行速度:1:200:50",
+        "S:滑翔速度:1:200:30", "S:视野范围:30:120:70", "T:无坠落伤害", "S:重力:0:400:196",
+        "S:最大血量:1:1000:100", "T:相机穿透", "T:自由相机", "T:自动跳跃", "B:刷新角色",
+        "B:Shiftlock", "T:防减速",
+    },
+    { -- 8 角色能力 (10)
+        "T:无限体力", "S:Min Stamina:0:100:0", "S:Max Stamina:1:500:100",
+        "S:冲刺速度:1:100:20", "T:体力可视化", "T:自动发电机", "S:Puzzle延迟:1:10:4",
+        "T:Puzzle高亮", "T:手动点阵", "T:受伤换服",
+    },
+    { -- 9 传送·物体 (12)
+        "D:选择玩家:All/自己/最近", "B:传送到玩家", "B:飞升", "T:连续飞升",
+        "T:定身玩家", "B:锁定玩家", "S:TP距离:1:50:5", "T:镜头跟随",
+        "B:设置传送点", "B:传送物品", "T:物体环绕", "S:环绕半径:1:50:10",
+    },
+    { -- 10 视觉·环境 (8)
+        "T:全亮", "T:去雾", "T:无阴影", "T:高画质", "T:低画质贴图",
+        "T:移除迷雾", "S:面板透明度:0:9:2", "S:模糊强度:0:30:14",
+    },
+    { -- 11 动画·表情 (8)
+        "B:播放动画", "B:停止所有动画", "T:是否循环", "S:动画速度:0:10:1",
+        "B:EmotesGui", "B:刷新动画列表", "B:复制动画ID", "B:无限Bloxy可乐",
+    },
+    { -- 12 信息·账户 (6)
+        "N:用户名", "N:UserId", "N:账号年龄", "N:服务器JobId", "B:复制JobId", "B:复制CFrame",
+    },
+    { -- 13 设置·界面 (6)
+        "B:重设菜单位置", "B:清理所有开关", "B:解锁FPS", "B:打开控制台",
+        "B:重新加入", "B:卸载脚本",
+    },
+    { -- 14 杂项 (3)
+        "N:仅用于自己的测试地图", "B:关于", "B:反馈建议",
+    },
+}
+local FUNC = {}
+for c, list in ipairs(RAW) do
+    for idx, s in ipairs(list) do
+        local p = string.split(s, ":")
+        local k, n = p[1], p[2]
+        local item = { c = c, i = idx, n = n, k = k, key = c .. ":" .. idx }
+        if k == "S" then
+            item.mn = tonumber(p[3]); item.mx = tonumber(p[4]); item.d = tonumber(p[5])
+        elseif k == "D" then
+            item.opts = string.split(p[3], "/")
+        end
+        table.insert(FUNC, item)
+    end
+end
+APP.FUNC, APP.CATS = FUNC, CATS
+APP.states, APP.sliderVals, APP.dropVals = {}, {}, {}
+for _, f in ipairs(FUNC) do
+    APP.states[f.key] = (f.k == "T") and (f.n == "显示FOV圆圈" or f.n == "圈内自瞄"
+        or f.n == "自瞄总开关" or f.n == "蓝色标记躲避" or f.n == "扣血才躲") or false
+    APP.sliderVals[f.key] = f.d or 0
+    APP.dropVals[f.key] = f.opts and f.opts[1] or ""
+end
+-- >>>>>>>>>> 第 10 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 11 段 / 共 17 段 —— 数据驱动控件渲染器·开关/滑块/下拉 <<<<<<<<<<
+local activeSlider, catButtons = nil, {}
+local function newRow(y, height)
+    local r = Instance.new("CanvasGroup")
+    r.Size = UDim2.new(1, -6, 0, height or 30)
+    r.Position = UDim2.fromOffset(0, y + 10)
+    r.BackgroundColor3 = C.card
+    r.BackgroundTransparency = 0.28
+    r.BorderSizePixel = 0
+    r.GroupTransparency = 1
+    r.ZIndex = 5
+    r.Parent = rows
+    corner(r, 9)
+    APP.rowSeq = (APP.rowSeq or 0) + 1
+    local cols = { C.accent, C.blue, C.pink }
+    local col = cols[(APP.rowSeq % 3) + 1]
+    local acc = Instance.new("Frame")
+    acc.Position = UDM(0, 6)
+    acc.Size = UDim2.fromOffset(2, (height or 30) - 12)
+    acc.BackgroundColor3 = col
+    acc.BackgroundTransparency = 0.12
+    acc.BorderSizePixel = 0
+    acc.ZIndex = 6
+    acc.Parent = r
+    corner(acc, 1)
+    grad(acc, col, C.gold, 90)
+    pcall(function()
+        r.MouseEnter:Connect(function()
+            TweenService:Create(r, TweenInfo.new(0.18),
+                { BackgroundTransparency = 0.1 }):Play()
+            TweenService:Create(acc, TweenInfo.new(0.18),
+                { BackgroundTransparency = 0 }):Play()
+        end)
+        r.MouseLeave:Connect(function()
+            TweenService:Create(r, TweenInfo.new(0.24),
+                { BackgroundTransparency = 0.28 }):Play()
+            TweenService:Create(acc, TweenInfo.new(0.24),
+                { BackgroundTransparency = 0.12 }):Play()
+        end)
+    end)
+    return r
+end
+local function rowLabel(r, text, w)
+    local l = Instance.new("TextLabel")
+    l.Position = UDim2.fromOffset(9, 0)
+    l.Size = UDim2.new(1, -(w or 110), 1, 0)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.TextColor3 = C.light
+    l.TextSize = 11
+    l.Font = FONT
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextTruncate = Enum.TextTruncate.AtEnd
+    l.ZIndex = 6
+    l.Parent = r
+    return l
+end
+local function animateRow(r, y, delay)
+    task.delay(delay or 0, function()
+        if not r or not r.Parent then return end
+        TweenService:Create(r, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.fromOffset(0, y), GroupTransparency = 0 }):Play()
+    end)
+end
 
+local function makeRow(f, y, idx)
+    local r = newRow(y, 30)
+    rowLabel(r, f.n, 60)
+    local track = Instance.new("Frame")
+    track.AnchorPoint = Vector2.new(1, 0.5)
+    track.Position = UDim2.new(1, -8, 0.5, 0)
+    track.Size = UDim2.fromOffset(34, 18)
+    track.BackgroundColor3 = APP.states[f.key] and C.accent or C.card2
+    track.BackgroundTransparency = APP.states[f.key] and 0.18 or 0.5
+    local trackShade = Instance.new("Frame")
+    trackShade.Size = UDM(30, 14)
+    trackShade.Position = UDM(2, 2)
+    trackShade.BackgroundColor3 = C.void
+    trackShade.BackgroundTransparency = 0.72
+    trackShade.BorderSizePixel = 0
+    trackShade.ZIndex = 7
+    trackShade.Parent = track
+    corner(trackShade, 7)
+    track.BorderSizePixel = 0
+    track.ZIndex = 6
+    track.Parent = r
+    corner(track, 9)
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(12, 12)
+    knob.Position = UDim2.fromOffset(APP.states[f.key] and 19 or 3, 3)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 9
+    local knobGlow = Instance.new("Frame")
+    knobGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+    knobGlow.Position = UDim2.fromScale(0.5, 0.5)
+    knobGlow.Size = UDM(16, 16)
+    knobGlow.BackgroundColor3 = C.accent
+    knobGlow.BackgroundTransparency = 0.78
+    knobGlow.BorderSizePixel = 0
+    knobGlow.ZIndex = 8
+    knobGlow.Parent = knob
+    corner(knobGlow, 999)
+    knob.Parent = track
+    corner(knob, 999)
+    local hit = Instance.new("TextButton")
+    hit.Size = UDim2.fromScale(1, 1)
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.AutoButtonColor = false
+    hit.ZIndex = 8
+    hit.Parent = track
+    hit.Activated:Connect(function()
+        local on = not APP.states[f.key]
+        APP.states[f.key] = on
+        TweenService:Create(track, TweenInfo.new(0.2),
+            { BackgroundColor3 = on and C.accent or C.card2,
+              BackgroundTransparency = on and 0.18 or 0.5 }):Play()
+        TweenService:Create(knob, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+            { Position = UDim2.fromOffset(on and 19 or 3, 3) }):Play()
+        if runFunc then runFunc(f, on) end
+    end)
+    animateRow(r, y, (idx - 1) * 0.05)
+end
 
+local function makeSliderRow(f, y, idx)
+    local r = newRow(y, 34)
+    rowLabel(r, f.n, 120)
+    local num = Instance.new("TextLabel")
+    num.AnchorPoint = Vector2.new(1, 0.5)
+    num.Position = UDim2.new(1, -98, 0.5, 0)
+    num.Size = UDim2.fromOffset(34, 20)
+    num.BackgroundTransparency = 1
+    num.Text = tostring(APP.sliderVals[f.key])
+    num.TextColor3 = C.accent
+    num.TextSize = 11
+    num.Font = FONT
+    num.TextXAlignment = Enum.TextXAlignment.Right
+    num.ZIndex = 6
+    num.Parent = r
+    local track = Instance.new("Frame")
+    track.AnchorPoint = Vector2.new(1, 0.5)
+    track.Position = UDim2.new(1, -8, 0.5, 0)
+    track.Size = UDim2.fromOffset(84, 6)
+    track.BackgroundColor3 = C.line
+    track.BackgroundTransparency = 0.3
+    track.BorderSizePixel = 0
+    track.ZIndex = 6
+    track.Parent = r
+    corner(track, 3)
+    local fill = Instance.new("Frame")
+    local a0 = math.clamp((APP.sliderVals[f.key] - f.mn) / math.max(f.mx - f.mn, 1), 0, 1)
+    fill.Size = UDim2.fromScale(a0, 1)
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
+    fill.BorderSizePixel = 0
+    oneGrad(fill, ColorSequence.new({
+        ColorSequenceKeypoint.new(0, C.accent),
+        ColorSequenceKeypoint.new(1, C.violet) }), 0)
+    fill.ZIndex = 7
+    fill.Parent = track
+    corner(fill, 3)
+    local knob = Instance.new("Frame")
+    knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    knob.Position = UDim2.fromScale(a0, 0.5)
+    knob.Size = UDim2.fromOffset(11, 11)
+    knob.BackgroundColor3 = C.light
+    knob.BorderSizePixel = 0
+    knob.ZIndex = 8
+    knob.Parent = track
+    corner(knob, 999)
+    local hit = Instance.new("TextButton")
+    hit.AnchorPoint = Vector2.new(1, 0.5)
+    hit.Position = UDim2.new(1, -2, 0.5, 0)
+    hit.Size = UDim2.fromOffset(96, 26)
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.AutoButtonColor = false
+    hit.ZIndex = 9
+    hit.Parent = r
+    local function setValue(v)
+        v = math.clamp(math.floor(v + 0.5), f.mn, f.mx)
+        APP.sliderVals[f.key] = v
+        local a = math.clamp((v - f.mn) / math.max(f.mx - f.mn, 1), 0, 1)
+        num.Text = tostring(v)
+        fill.Size = UDim2.fromScale(a, 1)
+        knob.Position = UDim2.fromScale(a, 0.5)
+        if runFunc then runFunc(f, v) end
+    end
+    hit.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch
+            or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            activeSlider = { track = track, fn = setValue, mn = f.mn, mx = f.mx }
+            setValue(f.mn + math.clamp((i.Position.X - track.AbsolutePosition.X)
+                / math.max(track.AbsoluteSize.X, 1), 0, 1) * (f.mx - f.mn))
+        end
+    end)
+    animateRow(r, y, (idx - 1) * 0.05)
+end
+addConn(UIS.InputChanged, function(i)
+    if not activeSlider then return end
+    local x
+    if i.UserInputType == Enum.UserInputType.Touch then x = i.Position.X
+    elseif i.UserInputType == Enum.UserInputType.MouseMovement then x = UIS:GetMouseLocation().X
+    else return end
+    local t = activeSlider.track
+    if not t or not t.Parent then return end
+    local a = math.clamp((x - t.AbsolutePosition.X) / math.max(t.AbsoluteSize.X, 1), 0, 1)
+    activeSlider.fn(activeSlider.mn + a * (activeSlider.mx - activeSlider.mn))
+end)
+addConn(UIS.InputEnded, function(i)
+    if activeSlider and (i.UserInputType == Enum.UserInputType.Touch
+        or i.UserInputType == Enum.UserInputType.MouseButton1) then activeSlider = nil end
+end)
 
+APP.openDropdown = nil
+local function makeDropdownRow(f, y, idx)
+    local r = newRow(y, 30)
+    rowLabel(r, f.n, 130)
+    local box = Instance.new("TextButton")
+    box.AnchorPoint = Vector2.new(1, 0.5)
+    box.Position = UDim2.new(1, -8, 0.5, 0)
+    box.Size = UDim2.fromOffset(116, 22)
+    box.BackgroundColor3 = C.card2
+    box.BackgroundTransparency = 0.3
+    box.BorderSizePixel = 0
+    box.Text = tostring(APP.dropVals[f.key])
+    box.TextColor3 = C.accent
+    box.TextSize = 10
+    box.Font = FONT
+    box.AutoButtonColor = false
+    box.ZIndex = 7
+    box.Parent = r
+    corner(box, 7)
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.fromOffset(140, math.min(120, #f.opts * 24))
+    holder.BackgroundColor3 = C.card
+    holder.BackgroundTransparency = 0.05
+    holder.BorderSizePixel = 0
+    holder.Visible = false
+    holder.ZIndex = 200
+    holder.Parent = Screen
+    corner(holder, 8)
+    makeAnimatedStroke(holder, 1.2)
+    local list = Instance.new("ScrollingFrame")
+    list.Size = UDim2.fromScale(1, 1)
+    list.BackgroundTransparency = 1
+    list.BorderSizePixel = 0
+    list.ScrollBarThickness = 3
+    list.ZIndex = 201
+    list.Parent = holder
+    for j, v in ipairs(f.opts) do
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 24)
+        b.Position = UDim2.fromOffset(0, (j - 1) * 24)
+        b.BackgroundTransparency = 1
+        b.Text = v
+        b.TextColor3 = C.light
+        b.TextSize = 10
+        b.Font = FONT
+        b.ZIndex = 202
+        b.Parent = list
+        b.Activated:Connect(function()
+            APP.dropVals[f.key] = v
+            box.Text = v
+            holder.Visible = false
+            APP.openDropdown = nil
+            if runFunc then runFunc(f, v) end
+        end)
+    end
+    list.CanvasSize = UDim2.fromOffset(0, #f.opts * 24)
+    box.Activated:Connect(function()
+        if APP.openDropdown and APP.openDropdown ~= holder then APP.openDropdown.Visible = false end
+        holder.Visible = not holder.Visible
+        APP.openDropdown = holder.Visible and holder or -- >>>>>>>>>> 第 12 段 / 共 17 段 —— 分类切换·选中光条·清理开关 <<<<<<<<<<
+renderCategory = function(cat)
+    APP.currentCat = cat
+    activeSlider = nil
+    if APP.openDropdown then APP.openDropdown.Visible = false APP.openDropdown = nil end
+    for i, item in ipairs(catButtons) do
+        local b = item.btn or item
+        b.BackgroundTransparency = (i == cat) and 0.2 or 1
+        b.TextColor3 = (i == cat) and C.light or C.sub
+        local bar = item.bar
+        if bar then
+            TweenService:Create(bar, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                { BackgroundTransparency = (i == cat) and 0 or 0.85,
+                  Size = UDim2.fromOffset(3, (i == cat) and 20 or 8) }):Play()
+        end
+    end
+    for _, ch in ipairs(rows:GetChildren()) do
+        if ch:IsA("CanvasGroup") or ch:IsA("TextButton") then ch:Destroy() end
+    end
+    local y, count = 0, 0
+    for _, f in ipairs(FUNC) do
+        if f.c == cat then
+            count = count + 1
+            if f.k == "T" then makeRow(f, y, count)
+            elseif f.k == "S" then makeSliderRow(f, y, count); y = y + 4
+            elseif f.k == "D" then makeDropdownRow(f, y, count)
+            elseif f.k == "B" then makeButtonRow(f, y, count)
+            else makeInfoRow(f, y, count) end
+            y = y + 34
+        end
+    end
+    rows.CanvasSize = UDim2.fromOffset(0, y + 10)
+end
 
+for i, name in ipairs(CATS) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -4, 0, 26)
+    b.Position = UDim2.fromOffset(0, (i - 1) * 30)
+    b.BackgroundColor3 = C.card2
+    b.BackgroundTransparency = 0.55
+    b.BorderSizePixel = 0
+    b.Text = name
+    b.TextColor3 = C.sub
+    b.TextSize = 11
+    b.Font = FONT
+    b.AutoButtonColor = false
+    b.TextTransparency = 1
+    b.ZIndex = 5
+    b.Parent = Sidebar
+    corner(b, 8)
+    applyGlass(b, 0.5, 5)
+    local sel = Instance.new("Frame")
+    sel.AnchorPoint = Vector2.new(0, 0.5)
+    sel.Position = UDim2.new(0, 2, 0.5, 0)
+    sel.Size = UDim2.fromOffset(3, 8)
+    sel.BackgroundColor3 = C.accent
+    sel.BackgroundTransparency = 0.85
+    sel.BorderSizePixel = 0
+    sel.ZIndex = 6
+    sel.Parent = b
+    corner(sel, 2)
+    grad(sel, C.accent, C.pink, 90)
+    b.Activated:Connect(function() renderCategory(i) end)
+    catButtons[i] = { btn = b, bar = sel }
+end
+Sidebar.CanvasSize = UDim2.fromOffset(0, #CATS * 30)
+local function animateSidebar()
+    for i, item in ipairs(catButtons) do
+        local b = item.btn or item
+        local ty = (i - 1) * 30
+        b.Position = UDim2.fromOffset(0, ty + 10)
+        b.TextTransparency = 1
+        task.delay((i - 1) * 0.06, function()
+            if b and b.Parent then
+                TweenService:Create(b, TweenInfo.new(0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+                    { Position = UDim2.fromOffset(0, ty), TextTransparency = 0,
+                      BackgroundTransparency = (i == (APP.currentCat or 1)) and 0.2 or 1 }):Play()
+            end
+        end)
+    end
+end
+APP.animateSidebar = animateSidebar
+ClearBtn.Activated:Connect(function()
+    for _, f in ipairs(FUNC) do
+        if f.k == "T" and APP.states[f.key] then
+            APP.states[f.key] = false
+            if runFunc then runFunc(f, false) end
+            APP.removeStack(f.key)
+        end
+    end
+    APP.toast("全部开关已复位")
+end)
+-- >>>>>>>>>> 第 12 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 13 段 / 共 17 段 —— FOV蓝圈·单圈流动弧·角色引用·扣血窗口 <<<<<<<<<<
+-- ===== V3 FOV：一个主圈 + 一段流动弧 + 一道内细圈 + 4 个微刻度 =====
+-- 圈内有敌只让弧变亮加粗，不再套第二个大红圈（V2 那样很吵）
+local Arcs, Ticks, RingHot = {}, {}, nil
+local GuiRing, GuiTicks = nil, {}
 
+if APP.DrawingOK then
+    pcall(function()
+        local c = Drawing.new("Circle")
+        c.NumSides = 72; c.Filled = false
+        c.Thickness = 2; c.Transparency = 0.3
+        c.Color = C.accent
+        Arcs[1] = c                       -- 主圈
+    end)
+    pcall(function()
+        local c = Drawing.new("Circle")
+        c.NumSides = 72; c.Filled = false
+        c.Thickness = 0.8; c.Transparency = 0.72
+        c.Color = C.hair
+        Arcs[2] = c                       -- 内细圈
+    end)
+    -- Arcs[3] 故意留空，Unload 有 if 保护
+    pcall(function()
+        local p = Drawing.new("Polygon")
+        p.Filled = false; p.Thickness = 2.4; p.Transparency = 0.12
+        p.Color = C.accent
+        RingHot = p                       -- 流动弧（复用变量名）
+    end)
+    for i = 1, 4 do
+        pcall(function()
+            local p = Drawing.new("Circle")
+            p.Radius = 2; p.NumSides = 10; p.Filled = true
+            p.Transparency = 0.35; p.Color = C.accent
+            Ticks[i] = p
+        end)
+    end
+else
+    GuiRing = Instance.new("Frame")
+    GuiRing.AnchorPoint = Vector2.new(0.5, 0.5)
+    GuiRing.Size = UDim2.fromOffset(CFG.FOVRadius * 2, CFG.FOVRadius * 2)
+    GuiRing.BackgroundTransparency = 1
+    GuiRing.BorderSizePixel = 0
+    GuiRing.ZIndex = 20
+    GuiRing.Parent = Screen
+    corner(GuiRing, 999)
+    local gs = Instance.new("UIStroke")
+    gs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    gs.Thickness = 2; gs.Color = C.accent; gs.Transparency = 0.25
+    gs.Parent = GuiRing
+    grad(gs, C.accent, C.violet, 0)
+    APP.guiRingStroke = gs
+    for i = 1, 4 do
+        local p = Instance.new("Frame")
+        p.AnchorPoint = Vector2.new(0.5, 0.5)
+        p.Size = UDM(4, 4)
+        p.BackgroundColor3 = C.accent
+        p.BackgroundTransparency = 0.2
+        p.BorderSizePixel = 0
+        p.ZIndex = 21
+        p.Parent = Screen
+        corner(p, 2)
+        GuiTicks[i] = p
+    end
+end
 
+APP.ringSpin, APP.ringPulse = 0, 0
+local function arcPts(cx, cy, r, startDeg, spanDeg)
+    local pts = {}
+    for d = startDeg, startDeg + spanDeg, 6 do
+        local a = math.rad(d)
+        pts[#pts + 1] = Vector2.new(cx + math.cos(a) * r, cy + math.sin(a) * r)
+    end
+    return pts
+end
+function APP.UpdateRing(dt, hot)
+    local show = APP.states["1:1"]
+    if not show then
+        for i = 1, 3 do if Arcs[i] then Arcs[i].Visible = false end end
+        if RingHot then RingHot.Visible = false end
+        for i = 1, 4 do if Ticks[i] then Ticks[i].Visible = false end end
+        if GuiRing then GuiRing.Visible = false end
+        for i = 1, 4 do if GuiTicks[i] then GuiTicks[i].Visible = false end end
+        return
+    end
+    local vp = workspace.CurrentCamera.ViewportSize
+    local cx, cy = vp.X / 2, vp.Y / 2
+    APP.ringSpin = (APP.ringSpin + CFG.SpinSpeed * dt) % 360
+    APP.ringPulse = APP.ringPulse + dt * 2.4
+    local r = CFG.FOVRadius + math.sin(APP.ringPulse) * 2
+    local ice = C.accent:Lerp(C.violet,
+        0.5 + math.sin(APP.ringPulse * 1.2) * 0.5)
 
+    if APP.DrawingOK then
+        if Arcs[1] then
+            Arcs[1].Visible = true
+            Arcs[1].Position = Vector2.new(cx, cy)
+            Arcs[1].Radius = r
+            Arcs[1].Thickness = hot and 2.8 or 2
+            Arcs[1].Color = hot and C.accent or ice
+            Arcs[1].Transparency = hot and 0.18 or 0.32
+        end
+        if Arcs[2] then
+            Arcs[2].Visible = true
+            Arcs[2].Position = Vector2.new(cx, cy)
+            Arcs[2].Radius = r - 7
+        end
+        if RingHot then
+            RingHot.Visible = true
+            RingHot.Points = arcPts(cx, cy, r + 4, APP.ringSpin, 96)
+            RingHot.Thickness = hot and 3.2 or 2.2
+            RingHot.Color = hot and C.accent or C.mid
+            RingHot.Transparency = hot and 0.05 or 0.2
+        end
+        for i = 1, 4 do
+            local o = Ticks[i]
+            if o then
+                o.Visible = true
+                local a = math.rad(APP.ringSpin + (i - 1) * 90)
+                o.Position = Vector2.new(cx + math.cos(a) * (r + 4),
+                    cy + math.sin(a) * (r + 4))
+            end
+        end
+    else
+        GuiRing.Visible = true
+        GuiRing.Size = UDim2.fromOffset(r * 2, r * 2)
+        GuiRing.Position = UDim2.new(0, cx, 0, cy)
+        GuiRing.Rotation = APP.ringSpin
+        for i = 1, 4 do
+            local p = GuiTicks[i]
+            if p then
+                p.Visible = true
+                local a = math.rad(APP.ringSpin + (i - 1) * 90)
+                p.Position = UDim2.new(0, cx + math.cos(a) * (r + 4),
+                    0, cy + math.sin(a) * (r + 4))
+            end
+        end
+    end
+end
 
+-- 角色引用 + 扣血窗口（HealthChanged 只有 1 个参数，扣血量自己算）
+APP.Hum, APP.RootPart = nil, nil
+APP.LastDamage, APP.LastDodge, APP.Dodging, APP.DodgeUntil = -99, -99, false, 0
+APP.DodgeDir, APP.DodgeSide = Vector3.new(1, 0, 0), 1
+local hpConn, diedConn, lastHP = nil, nil, 100
+local function onChar(ch)
+    if hpConn then pcall(function() hpConn:Disconnect() end) end
+    if diedConn then pcall(function() diedConn:Disconnect() end) end
+    local h = ch:WaitForChild("Humanoid", 5)
+    local r = ch:WaitForChild("HumanoidRootPart", 5)
+    if not h or not r then return end
+    APP.Hum, APP.RootPart, lastHP = h, r, h.Health
+    hpConn = h.HealthChanged:Connect(function(hp)
+        if hp <= 0 then return end
+        if hp < lastHP then APP.LastDamage = os.clock() end
+        lastHP = hp
+    end)
+    diedConn = h.Died:Connect(function() APP.Dodging, APP.LastDamage = false, -99 end)
+end
+if LP.Character then onChar(LP.Character) end
+addConn(LP.CharacterAdded, onChar)
+function APP.JustDamaged()
+    return APP.Hum and APP.Hum.Health > 0
+        and (os.clock() - APP.LastDamage) <= CFG.DamageWindow
+end
+-- >>>>>>>>>> 第 13 段结束 <<<<<<<<<<
+-- >>>>>>>>>> 第 14 段 / 共 17 段 —— 蓝色移动标记扫描·躲避·圈内自瞄 <<<<<<<<<<
+-- 蓝色移动文字标记扫描
+APP.Marks, APP.Track, APP.MovingBlue = {}, {}, {}
+local frameNo = 0
+local function blueOf(c)
+    if not c then return false end
+    local r, g, b = c.R, c.G, c.B
+    return b > r and b > g and (b - math.max(r, g)) > CFG.BlueDelta and b > CFG.BlueMin
+end
+local function sampleSeq(seq, t)
+    local kp = seq.Keypoints
+    if #kp == 0 then return nil end
+    if t <= kp[1].Time then return kp[1].Value end
+    if t >= kp[#kp].Time then return kp[#kp].Value end
+    for i = 1, #kp - 1 do
+        local a, b = kp[i], kp[i + 1]
+        if t >= a.Time and t <= b.Time then
+            return a.Value:Lerp(b.Value, (t - a.Time) / math.max(b.Time - a.Time, 0.0001))
+        end
+    end
+    return kp[#kp].Value
+end
+local function isBlueLabel(l)
+    local ok, res = pcall(function()
+        if blueOf(l.TextColor3) then return true end
+        for _, d in ipairs(l:GetDescendants()) do
+            if d:IsA("UIGradient") and d.Enabled then
+                for _, t in ipairs({ 0, 0.5, 1 }) do
+                    if blueOf(sampleSeq(d.Color, t)) then return true end
+                end
+            end
+        end
+        return false
+    end)
+    return ok and res == true
+end
+local function uidOf(o)
+    local ok, id = pcall(function() return o.UniqueId end)
+    return (ok and id) and tostring(id) or tostring(o)
+end
+local function adorneeOf(l)
+    local ok, a = pcall(function()
+        local p = l.Parent
+        while p do
+            if p:IsA("BillboardGui") or p:IsA("SurfaceGui") then return p.Adornee end
+            if p:IsA("ScreenGui") then return nil end
+            p = p.Parent
+        end
+    end)
+    return ok and a or nil
+end
+local function worldOf(a)
+    local ok, p = pcall(function()
+        if a:IsA("Attachment") then return a.WorldPosition end
+        if a:IsA("BasePart") then return a.Position end
+        if a:IsA("Model") then
+            local r = a:FindFirstChild("HumanoidRootPart")
+            return r and r.Position or nil
+        end
+    end)
+    return ok and p or nil
+end
+local function validAdornee(a)
+    if not a then return false end
+    local ok, v = pcall(function() return a.Parent ~= nil and a:IsDescendantOf(workspace) end)
+    return ok and v == true
+end
+local function scanStructures()
+    local found = {}
+    local function walk(root)
+        if not root then return end
+        local ok, list = pcall(function() return root:GetDescendants() end)
+        if not ok or not list then return end
+        for _, o in ipairs(list) do
+            if (o:IsA("TextLabel") or o:IsA("TextButton")) and isBlueLabel(o) then
+                local a = adorneeOf(o)
+                if a and validAdornee(a) and worldOf(a) then
+                    table.insert(found, { adornee = a, uid = uidOf(o) })
+                end
+            end
+        end
+    end
+    pcall(function() walk(workspace) end)
+    pcall(function() walk(Camera) end)
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then pcall(function() walk(p.Character) end) end
+    end
+    APP.Marks = found
+end
+function APP.UpdateMarks()
+    APP.MovingBlue = {}
+    frameNo = frameNo + 1
+    if frameNo % CFG.ScanEvery == 1 then scanStructures() end
+    local vp = workspace.CurrentCamera.ViewportSize
+    for _, m in ipairs(APP.Marks) do
+        if validAdornee(m.adornee) then
+            local wp = worldOf(m.adornee)
+            if wp then
+                local ok, sp, on = pcall(function()
+                    local v, vis = workspace.CurrentCamera:WorldToViewportPoint(wp)
+                    return v, vis
+                end)
+                if ok and sp and on and sp.Z > 0 and sp.X >= 0 and sp.X <= vp.X
+                    and sp.Y >= 0 and sp.Y <= vp.Y then
+                    local cur = Vector2.new(sp.X, sp.Y)
+                    local t = APP.Track[m.uid]
+                    if not t then APP.Track[m.uid] = { last = cur, streak = 1 }
+                    else
+                        t.streak = math.min(t.streak + 1, 5)
+                        local d = (cur - t.last).Magnitude
+                        t.last = cur
+                        if t.streak >= 2 and (CFG.MovePx <= 0 or d > CFG.MovePx) then
+                            table.insert(APP.MovingBlue, { uid = m.uid, screen = cur, world = wp })
+                        end
+                    end
+                else
+                    local t = APP.Track[m.uid]
+                    if t then t.streak = 0 end
+                end
+            end
+        end
+    end
+end
+function APP.BlueOnScreen() return #APP.MovingBlue > 0 end
 
+-- 躲避执行
+local function rayParams()
+    local p = RaycastParams.new()
+    if LP.Character then p.FilterDescendantsInstances = { LP.Character } end
+    p.FilterType = Enum.RaycastFilterType.Exclude
+    return p
+end
+function APP.RequestDodge()
+    local r, h = APP.RootPart, APP.Hum
+    if not r or not h or h.Health <= 0 then return end
+    local ok, ground = pcall(function()
+        return workspace:Raycast(r.Position, Vector3.new(0, -6, 0), rayParams())
+    end)
+    if not (ok and ground) then return end
+    local now = os.clock()
+    if now - APP.LastDodge < CFG.Cooldown or APP.Dodging then return end
+    local fwd = r.CFrame.LookVector
+    local side = Vector3.new(fwd.Z, 0, -fwd.X).Unit
+    local dir
+    if CFG.DodgeMode == 1 then
+        APP.DodgeSide = -APP.DodgeSide; dir = side * APP.DodgeSide
+    elseif CFG.DodgeMode == 2 then
+        dir = Vector3.new(-fwd.X, 0, -fwd.Z).Unit
+    elseif CFG.DodgeMode == 3 then
+        APP.DodgeSide = -APP.DodgeSide; dir = side * APP.DodgeSide
+        pcall(function() h:ChangeState(Enum.HumanoidStateType.Jumping) end)
+    else dir = side end
+    if dir.Magnitude < 0.5 then dir = side end
+    local function clearOK(d)
+        local ok2, hit = pcall(function()
+            return workspace:Raycast(r.Position, d * CFG.DodgePower * CFG.DodgeTime, rayParams())
+        end)
+        return ok2 and hit == nil
+    end
+    if not clearOK(dir) then
+        dir = -dir
+        if not clearOK(dir) then return end
+    end
+    APP.DodgeDir, APP.Dodging = dir, true
+    APP.DodgeUntil, APP.LastDodge = now + CFG.DodgeTime, now
+    APP.toast("躲避触发")
+end
+function APP.DodgeStep()
+    local r = APP.RootPart
+    if not r or not APP.Dodging then return end
+    pcall(function()
+        if os.clock() > APP.DodgeUntil then
+            APP.Dodging = false
+            if APP.Hum then APP.Hum.AutoRotate = true end
+        else
+            local v = r.AssemblyLinearVelocity
+            r.AssemblyLinearVelocity = APP.DodgeDir * CFG.DodgePower
+                + Vector3.new(0, math.clamp(v.Y, -50, 60), 0)
+        end
+    end)
+end
 
-
-local CFG_18_0 = { seg = 18, idx = 0, sky = SKY, step = 0 * FRAME_STEP }
-local CFG_18_1 = { seg = 18, idx = 1, sky = SKY, step = 1 * FRAME_STEP }
-local CFG_18_2 = { seg = 18, idx = 2, sky = SKY, step = 2 * FRAME_STEP }
-local CFG_18_3 = { seg = 18, idx = 3, sky = SKY, step = 3 * FRAME_STEP }
-local CFG_18_4 = { seg = 18, idx = 4, sky = SKY, step = 4 * FRAME_STEP }
-local CFG_18_5 = { seg = 18, idx = 5, sky = SKY, step = 5 * FRAME_STEP }
-local CFG_18_6 = { seg = 18, idx = 6, sky = SKY, step = 6 * FRAME_STEP }
-local CFG_18_7 = { seg = 18, idx = 7, sky = SKY, step = 7 * FRAME_STEP }
-local CFG_18_8 = { seg = 18, idx = 8, sky = SKY, step = 8 * FRAME_STEP }
-local CFG_18_9 = { seg = 18, idx = 9, sky = SKY, step = 9 * FRAME_STEP }
-local CFG_18_10 = { seg = 18, idx = 10, sky = SKY, step = 10 * FRAME_STEP }
-local CFG_18_11 = { seg = 18, idx = 11, sky = SKY, step = 11 * FRAME_STEP }
-local CFG_18_12 = { seg = 18, idx = 12, sky = SKY, step = 12 * FRAME_STEP }
-local CFG_18_13 = { seg = 18, idx = 13, sky = SKY, step = 13 * FRAME_STEP }
-local CFG_18_14 = { seg = 18, idx = 14, sky = SKY, step = 14 * FRAME_STEP }
-local CFG_18_15 = { seg = 18, idx = 15, sky = SKY, step = 15 * FRAME_STEP }
-local CFG_18_16 = { seg = 18, idx = 16, sky = SKY, step = 16 * FRAME_STEP }
-local CFG_18_17 = { seg = 18, idx = 17, sky = SKY, step = 17 * FRAME_STEP }
-local CFG_18_18 = { seg = 18, idx = 18, sky = SKY, step = 18 * FRAME_STEP }
-local CFG_18_19 = { seg = 18, idx = 19, sky = SKY, step = 19 * FRAME_STEP }
-local CFG_18_20 = { seg = 18, idx = 20, sky = SKY, step = 20 * FRAME_STEP }
-local CFG_18_21 = { seg = 18, idx = 21, sky = SKY, step = 21 * FRAME_STEP }
-local CFG_18_22 = { seg = 18, idx = 22, sky = SKY, step = 22 * FRAME_STEP }
-local CFG_18_23 = { seg = 18, idx = 23, sky = SKY, step = 23 * FRAME_STEP }
-local CFG_18_24 = { seg = 18, idx = 24, sky = SKY, step = 24 * FRAME_STEP }
-local CFG_18_25 = { seg = 18, idx = 25, sky = SKY, step = 25 * FRAME_STEP }
-local CFG_18_26 = { seg = 18, idx = 26, sky = SKY, step = 26 * FRAME_STEP }
-local CFG_18_27 = { seg = 18, idx = 27, sky = SKY, step = 27 * FRAME_STEP }
-local CFG_18_28 = { seg = 18, idx = 28, sky = SKY, step = 28 * FRAME_STEP }
-local CFG_18_29 = { seg = 18, idx = 29, sky = SKY, step = 29 * FRAME_STEP }
-local CFG_18_30 = { seg = 18, idx = 30, sky = SKY, step = 30 * FRAME_STEP }
-local CFG_18_31 = { seg = 18, idx = 31, sky = SKY, step = 31 * FRAME_STEP }
-local CFG_18_32 = { seg = 18, idx = 32, sky = SKY, step = 32 * FRAME_STEP }
-local CFG_18_33 = { seg = 18, idx = 33, sky = SKY, step = 33 * FRAME_STEP }
-local CFG_18_34 = { seg = 18, idx = 34, sky = SKY, step = 34 * FRAME_STEP }
-local CFG_18_35 = { seg = 18, idx = 35, sky = SKY, step = 35 * FRAME_STEP }
-local CFG_18_36 = { seg = 18, idx = 36, sky = SKY, step = 36 * FRAME_STEP }
-local CFG_18_37 = { seg = 18, idx = 37, sky = SKY, step = 37 * FRAME_STEP }
-local CFG_18_38 = { seg = 18, idx = 38, sky = SKY, step = 38 * FRAME_STEP }
-local CFG_18_39 = { seg = 18, idx = 39, sky = SKY, step = 39 * FRAME_STEP }
-local CFG_18_40 = { seg = 18, idx = 40, sky = SKY, step = 40 * FRAME_STEP }
-local CFG_18_41 = { seg = 18, idx = 41, sky = SKY, step = 41 * FRAME_STEP }
-local CFG_18_42 = { seg = 18, idx = 42, sky = SKY, step = 42 * FRAME_STEP }
-local CFG_18_43 = { seg = 18, idx = 43, sky = SKY, step = 43 * FRAME_STEP }
-local CFG_18_44 = { seg = 18, idx = 44, sky = SKY, step = 44 * FRAME_STEP }
-local CFG_18_45 = { seg = 18, idx = 45, sky = SKY, step = 45 * FRAME_STEP }
-local CFG_18_46 = { seg = 18, idx = 46, sky = SKY, step = 46 * FRAME_STEP }
-local CFG_18_47 = { seg = 18, idx = 47, sky = SKY, step = 47 * FRAME_STEP }
-local CFG_18_48 = { seg = 18, idx = 48, sky = SKY, step = 48 * FRAME_STEP }
-local CFG_18_49 = { seg = 18, idx = 49, sky = SKY, step = 49 * FRAME_STEP }
-local CFG_18_50 = { seg = 18, idx = 50, sky = SKY, step = 50 * FRAME_STEP }
-local CFG_18_51 = { seg = 18, idx = 51, sky = SKY, step = 51 * FRAME_STEP }
-local CFG_18_52 = { seg = 18, idx = 52, sky = SKY, step = 52 * FRAME_STEP }
-local CFG_18_53 = { seg = 18, idx = 53, sky = SKY, step = 53 * FRAME_STEP }
-local CFG_18_54 = { seg = 18, idx = 54, sky = SKY, step = 54 * FRAME_STEP }
-local CFG_18_55 = { seg = 18, idx = 55, sky = SKY, step = 55 * FRAME_STEP }
--- >>>>>>>>>> 第 18 段结束 / 全部完成 <<<<<<<<<<
+-- 圈内自瞄（只有投影落进圆圈的目标才锁）
+APP.LockedUid, APP.LastInput = nil, -99
+addConn(UIS.InputChanged, function(i)
+    if i.UserInputType == Enum.UserInputType.MouseMovement then
+        local ok, d = pcall(function() return i.Delta end)
+        if ok and d and d.Magnitude > 12 then APP.LastInput = os.clock() end
+    end
+end)
+function APP.AimStep(dt)
+    local vp = workspace.CurrentCamera.ViewportSize
+    local cx, cy = vp.X / 2, vp.Y / 2
+    local best, score, hot = nil, math.huge, false
+    for _, b in ipairs(APP.MovingBlue) do
+        local ok, sp, on = pcall(function()
+            local v, vis = workspace.CurrentCamera:WorldToViewportPoint(b.world)
+            return v, vis
+        end)
+        if ok and sp and on and sp.Z > 0 then
+            local dx, dy = sp.X - cx, sp.Y - cy
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d <= CFG.FOVRadius then
+                hot = true
+                local sc = d / CFG.FOVRadius
+                if APP.LockedUid == b.uid then sc = sc * 0.8 end
+                if sc < score then score = sc; best = { pos = b.world, uid = b.uid } end
+            end
+        end
+    end
+    APP.UpdateRing(dt, hot and APP.states["1:12"])
+    if not APP.states["1:6"] or not APP.states["2:1"] or not best then
+        APP.LockedUid = nil
+        pcall(function() if APP.Hum then APP.Hum.AutoRotate = true end end)
+        return
+    end
+    if APP.states["1:13"] and os.clock() - APP.LastInput < CFG.AimPause then return end
+    APP.LockedUid = best.uid
+    pcall(function()
+        if APP.Hum then APP.Hum.AutoRotate = false end
+        local look = CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, best.pos)
+        local alpha = 1 - math.exp(-CFG.AimSpeed * dt)
+        workspace.CurrentCamera.CFrame = workspace.CurrentCamera.CFrame:Lerp(look,
+            math.clamp(alpha, 0, 1))
+    end)
+end
+-- >>>>>>>>>> 第 14 段结束 <<<<<<<<<<
